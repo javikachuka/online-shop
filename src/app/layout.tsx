@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { inter } from "@/config/fonts";
+import { SITE_INDEXABLE, SITE_URL } from "@/config/site";
 
 import "./globals.css";
 import { Providers, GoogleAnalytics } from "@/components";
@@ -13,16 +14,16 @@ export const metadata: Metadata = {
   },
   description:
     'iOS Pro: fundas, cargadores, auriculares y accesorios para celular. Envíos a todo el país. Las mejores marcas al mejor precio.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || 'https://iospro.com.ar'),
+  metadataBase: new URL(SITE_URL),
   openGraph: {
     siteName: 'iOS Pro',
     locale: 'es_AR',
     type: 'website',
   },
-  // robots: {
-  //   index: true,
-  //   follow: true,
-  // },
+  // Staging, local y previews no se indexan; producción sí (ver src/config/site.ts).
+  robots: SITE_INDEXABLE
+    ? { index: true, follow: true }
+    : { index: false, follow: false },
 };
 
 export default function RootLayout({
