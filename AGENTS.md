@@ -20,7 +20,8 @@ Next.js 15 App Router e-commerce (React 18, Prisma 5 / Postgres, NextAuth v5 bet
 - `reactStrictMode: false` en `next.config.mjs` es **intencional** (la galería Swiper thumbs se rompe con el doble montaje de Strict Mode en dev) — no "corregirlo".
 - `next.config.mjs`: único hostname remoto de imágenes permitido es `res.cloudinary.com`; serverActions con `bodySizeLimit: '10mb'` (subida de fotos de producto) y `allowedOrigins` con devtunnels/ngrok.
 - `src/middleware.ts` rechaza requests con headers `x-middleware-subrequest` o `next-resume` — no eliminar.
-- `.github/*` está en `.gitignore` salvo `workflows/`; por eso las instrucciones locales (p. ej. `copilot-instructions.md`) no se versionan. El cron `.github/workflows/cron-clean-sessions.yml` llama `CRON_URL` cada 10 min con `Authorization: Bearer <CRON_SECRET>` y header de bypass de Vercel.
+- Indexación por entorno: `src/config/site.ts` es la única fuente (`SITE_URL`, `SITE_INDEXABLE`). Staging, local y previews van `noindex` (meta + `X-Robots-Tag`); producción indexa. Precedencia: `VERCEL_ENV` > `NEXT_PUBLIC_SITE_ENV` > hostname de `NEXT_PUBLIC_BASE_URL` (solo `iospro.com.ar`/`www.iospro.com.ar`). Los `NEXT_PUBLIC_*` se incrustan en build: cambiar de entorno exige rebuild. `robots.ts` y `sitemap.ts` deben usar `SITE_INDEXABLE`.
+- `.github/*` está en `.gitignore`; se versionan `workflows/`, `ISSUE_TEMPLATE/` y `pull_request_template.md`. Las instrucciones locales (p. ej. `copilot-instructions.md`) no se versionan. El cron `.github/workflows/cron-clean-sessions.yml` llama `CRON_URL` cada 10 min con `Authorization: Bearer <CRON_SECRET>` y header de bypass de Vercel.
 
 ## Reglas de dominio (fáciles de romper)
 - Borrado lógico mediante `isEnabled` en `Product` y `ProductVariant`.
@@ -30,3 +31,26 @@ Next.js 15 App Router e-commerce (React 18, Prisma 5 / Postgres, NextAuth v5 bet
 - Borrado de variantes (`src/actions/product/save-update-product.ts`): una variante persistida que falta en el payload se **desactiva** (`isEnabled: false`) si tiene cualquier relación (`orderItem` / `stockMovement` / `stockReservation`, count > 0); si no tiene ninguna, se **borra físicamente**. En el formulario, los borrados se marcan `pendingRemoval` (fila visible, "Guardar para aplicar" / "Deshacer") y se omiten del payload hasta guardar.
 - Errores de stock: mensaje descriptivo en ambos pagos (offline y Mercado Pago): `Stock insuficiente para <título>. Disponible: X, Solicitado: Y`. `placeOrder` solo propaga desde su `catch` mensajes conocidos (prefijo `Stock insuficiente para`, cantidades, empresa no configurada); el resto cae al mensaje genérico.
 - Archivos SQL de migración deben ser UTF-8 **sin BOM**: con BOM Prisma falla con `P3006` al aplicar la shadow DB.
+
+## Skills (agentes)
+- Ubicación: `.agents/skills/<id>/SKILL.md` (lo leen OpenCode, Claude Code y GitHub Copilot). Versionadas en git.
+- `AGENTS.md` = reglas cortas siempre presentes; una skill = procedimiento largo que se carga bajo demanda. No duplicar contenido entre ambos.
+- SEO: `seo-audit` (tercera parte, `coreyhaines31/marketingskills`) da el framework general; `seo-tienda` lo aterriza a este repo (rutas, precios ARS, isEnabled, JSON-LD). Cargar las dos juntas.
+- Para descargar más: `npx skills add <owner/repo> --skill <nombre> -a opencode --copy` (usar `--copy` en Windows: los symlinks piden Modo Desarrollador). Revisar el `SKILL.md` antes de instalar.
+
+## Flujo de trabajo (issues)
+- Todo hallazgo o tarea vive como issue en GitHub (`javikachuka/online-shop`). Nada de pendientes solo en el chat ni TODOs sueltos en el código.
+- Labels: área (`seo`, `bug`, `tech-debt`, `ux`) + prioridad (`p1`, `p2`, `p3`). Milestone por objetivo (ej. `SEO base`).
+- Toda tarjeta lleva evidencia (`archivo:línea`, URL, error) y criterios de aceptación tildables. Sin evidencia no se abre.
+- Rama por tarjeta: `tipo/<issue>-slug` (ej. `fix/12-producto-desactivado`). El PR cierra con `Closes #12`.
+- Una tarjeta se pasa a Done solo con los criterios tildados y la verificación anotada en el issue (qué se probó y cómo).
+- `gh` está instalado: `gh issue create|list|view`, `gh issue comment`, `gh project`. Usarlo en vez de inventar un backlog paralelo.
+- Tablero: https://github.com/users/javikachuka/projects/1 (view `Tablero`, columnas `Todo` / `In Progress` / `Done`). Milestone vigente: `SEO base` (#1).
+
+## Ramas y releases
+- `develop` es la rama de integración: **toda rama sale de `develop`** y vuelve por PR a `develop`. Nunca commit directo a `develop` ni a `main`.
+- `main` es producción: solo recibe merges desde `develop`, cuando la tarjeta está verificada (criterios tildados + prueba anotada en el issue). No se commitea a mano.
+- Nombres: `tipo/<issue>-slug` → `fix/12-producto-desactivado`, `feat/15-sitemap`, `chore/20-labels`.
+- Hotfix en producción: rama desde `main`, PR a `main`, deploy, y **después** merge de vuelta a `develop` (o cherry-pick) para no reintroducir el bug.
+- Al mergear: borrar la rama y tagear el release en `main` (`vX.Y.Z`) para saber qué está en producción.
+- Verificación: no hay suite de tests, así que la prueba manual se documenta como comentario en el issue (qué se probó, en qué entorno, resultado) antes de mover `develop` → `main`.
