@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SITE_INDEXABLE } from "@/config/site";
 
 export async function middleware(req: NextRequest) {
   // Defense-in-depth: block external requests carrying internal Next.js headers.
@@ -9,7 +10,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.json({ error: "Invalid request headers" }, { status: 400 });
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+
+  // En entornos que no son producción (staging, local, previews) bloqueamos la
+  // indexación también por header: cubre páginas sin metadata y respuestas no HTML.
+  if (!SITE_INDEXABLE) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+
+  return response;
 }
 
 export const config = {
