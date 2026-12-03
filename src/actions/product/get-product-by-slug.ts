@@ -5,6 +5,7 @@ import { withDbRetry } from "@/lib/db-retry";
 
 interface GetProductBySlugOptions {
     includeDisabledVariants?: boolean;
+    includeDisabledProduct?: boolean;
 }
 
 export const getProductBySlug = async (
@@ -80,7 +81,10 @@ export const getProductBySlug = async (
                 }
             },
             where: {
-                slug: slug
+                slug: slug,
+                // La tienda pública solo debe resolver productos activos. El admin
+                // necesita abrir productos desactivados, por eso opta explícitamente.
+                ...(options?.includeDisabledProduct ? {} : { isEnabled: true })
             }
         }))
 
