@@ -22,6 +22,11 @@ export async function generateMetadata(
  
   // fetch data
   const product = await getProductBySlug(slug)
+
+  // Un producto desactivado no debe exponer metadata ni ser indexable.
+  if (!product || !product.isEnabled) {
+    notFound();
+  }
  
   // optionally access and extend (rather than replace) parent metadata
   // const previousImages = (await parent).openGraph?.images || []
@@ -69,7 +74,8 @@ export default async function ProductPage({params} : Props) {
 
   const product = await getProductBySlug(slug)
 
-  if (!product) {
+  // Defensa en profundidad: el action ya filtra por isEnabled.
+  if (!product || !product.isEnabled) {
     notFound();
   }
   
