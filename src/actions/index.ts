@@ -21,6 +21,7 @@ export * from './address/get-user-address'
 
 export * from './product/product-pagination'
 export * from './product/get-product-by-slug'
+export * from './product/is-product-visible'
 export * from './product/get-paginated-products'
 export * from './product/save-update-product'
 
