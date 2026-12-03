@@ -1,7 +1,7 @@
 export const revalidate = 604800 // son 7 dias
 
 import { ProductDetailContent } from "@/components/product/ProductDetailContent";
-import { getProductBySlug } from "@/actions";
+import { getPublicProductBySlug } from "@/lib/product-cache";
 import { notFound } from "next/navigation";
 import { Metadata, ResolvingMetadata } from "next";
 import { ProductVariant } from "@/interfaces";
@@ -21,7 +21,7 @@ export async function generateMetadata(
   const slug = resolvedParams.slug
  
   // fetch data
-  const product = await getProductBySlug(slug)
+  const product = await getPublicProductBySlug(slug)
 
   // Un producto desactivado no debe exponer metadata ni ser indexable.
   if (!product || !product.isEnabled) {
@@ -72,7 +72,7 @@ export default async function ProductPage({params} : Props) {
   const resolvedParams = await params;
   const {slug} = resolvedParams;
 
-  const product = await getProductBySlug(slug)
+  const product = await getPublicProductBySlug(slug)
 
   // Defensa en profundidad: el action ya filtra por isEnabled.
   if (!product || !product.isEnabled) {

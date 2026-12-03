@@ -1,5 +1,5 @@
 // Esqueleto propio de la PDP: imita la grilla galería + info de ProductDetailContent (evita CLS)
-export default function Loading() {
+export const ProductDetailSkeleton = () => {
   return (
     <div className="md:mt-5 mb-20 grid grid-cols-1 md:grid-cols-3 gap-3 max-w-7xl mx-auto">
       <div className="col-span-1 md:col-span-2">
@@ -35,4 +35,4 @@ export default function Loading() {
       </div>
     </div>
   );
-}
+};
