@@ -1,3 +1,5 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     // Swiper (thumbs gallery) se rompe con el doble montaje de efectos de Strict Mode en desarrollo
@@ -28,4 +30,14 @@ const nextConfig = {
     }
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT,
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    // Solo sube source maps en CI cuando hay token configurado; evita ruido en builds locales.
+    silent: !process.env.CI,
+    // Oculta source maps del bundle público del cliente.
+    sourcemaps: {
+        deleteSourcemapsAfterUpload: true,
+    },
+});
