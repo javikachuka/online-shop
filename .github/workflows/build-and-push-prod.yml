@@ -12,7 +12,9 @@ permissions:
 jobs:
   prod:
     runs-on: ubuntu-latest
-    environment: production
+    # Debe coincidir con el environment donde están cargadas las variables
+    # NEXT_PUBLIC_* (Settings → Environments → production-ios).
+    environment: production-ios
 
     steps:
       - uses: actions/checkout@v4
