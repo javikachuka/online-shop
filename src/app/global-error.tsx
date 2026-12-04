@@ -1,32 +1,24 @@
-'use client'
+"use client";
+
+import * as Sentry from "@sentry/nextjs";
+import NextError from "next/error";
+import { useEffect } from "react";
 
 export default function GlobalError({
   error,
-  reset,
 }: {
-  error: Error & { digest?: string }
-  reset: () => void
+  error: Error & { digest?: string };
 }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
   return (
     <html lang="es-AR">
       <body>
-        <div
-          style={{
-            display: 'flex',
-            minHeight: '100vh',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '1rem',
-            padding: '1rem',
-            textAlign: 'center',
-          }}
-        >
-          <h2>Algo salió mal</h2>
-          <p>Ocurrió un problema inesperado. Por favor, recargá la página.</p>
-          <button onClick={() => reset()}>Reintentar</button>
-        </div>
+        {/* NextError requiere statusCode; App Router no expone status para errores renderizados aquí. */}
+        <NextError statusCode={0} />
       </body>
     </html>
-  )
+  );
 }
