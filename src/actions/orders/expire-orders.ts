@@ -1,6 +1,8 @@
 'use server'
 
 import {prisma} from "@/lib/prisma";
+import { applyStockChange } from "@/lib/stock-movements";
+import { StockMovementType } from "@prisma/client";
 
 interface ExpirationResult {
     ok: boolean;
@@ -100,7 +102,21 @@ export const expireOldOrders = async (): Promise<ExpirationResult> => {
  */
 async function expireOrder(order: any) {
     return await prisma.$transaction(async (tx) => {
-        
+
+        // Revalidar estado dentro de la transaccion para evitar doble procesamiento
+        const fresh = await tx.order.findUnique({
+            where: { id: order.id },
+            select: {
+                orderStatus: true,
+                checkoutSessionToken: true,
+                paymentMethod: { select: { type: true } }
+            }
+        });
+
+        if (!fresh || fresh.orderStatus !== 'pending_payment') {
+            return;
+        }
+
         // 1. Actualizar estado de la orden a expired
         await tx.order.update({
             where: { id: order.id },
@@ -110,12 +126,12 @@ async function expireOrder(order: any) {
             }
         });
 
-        // 2. Liberar reservas de stock asociadas
-        const stockReservationId = `order-${order.id}`;
-        
+        // 2. Liberar reservas de stock asociadas (flujo MP / sesiones con reserva)
+        const reservationKeys = [order.id, fresh.checkoutSessionToken].filter(Boolean) as string[];
+
         const reservationUpdate = await tx.stockReservation.updateMany({
             where: {
-                reservationId: stockReservationId,
+                orderKey: { in: reservationKeys },
                 status: 'ACTIVE'
             },
             data: {
@@ -124,11 +140,22 @@ async function expireOrder(order: any) {
             }
         });
 
-        console.log(`🔓 Liberadas ${reservationUpdate.count} reservas de stock para orden ${order.id}`);
+        console.log(`Liberadas ${reservationUpdate.count} reservas de stock para orden ${order.id}`);
 
-        // 3. Log detallado de los productos liberados
-        for (const item of order.OrderItem) {
-            console.log(`📦 Stock liberado: ${item.variant.product.title} (${item.variant.sku}) x${item.quantity}`);
+        // 3. Pedidos offline: el stock se desconto al crear la orden, hay que reponerlo.
+        //    Pedidos MP (online): el stock se descuenta al confirmar el pago, no al crear la orden.
+        if (fresh.paymentMethod?.type === 'offline') {
+            for (const item of order.OrderItem) {
+                await applyStockChange({
+                    tx,
+                    variantId: item.variantId,
+                    type: StockMovementType.RESTOCK,
+                    quantityDelta: item.quantity,
+                    reason: 'Order expired (offline payment not confirmed)',
+                    orderId: order.id,
+                });
+                console.log(`Stock repuesto por expiracion: ${item.variant?.product?.title ?? item.variantId} x${item.quantity}`);
+            }
         }
     });
 }

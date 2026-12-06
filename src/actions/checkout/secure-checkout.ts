@@ -491,7 +491,7 @@ export const createSecureCheckout = async (
         // 3. Crear preferencia de MercadoPago
         console.log('💳 Creando preferencia de MercadoPago...');
         
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+        const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
         const description = result.orderItems
             .map(item => `${item.title} x${item.quantity}`)
             .join(', ');

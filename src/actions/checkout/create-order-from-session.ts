@@ -70,7 +70,8 @@ export const createOrderFromSession = async (
                     isPaid: false,
                     paymentStatus: 'pending',
                     transactionId: paymentId,
-                    checkoutSessionToken: sessionToken
+                    checkoutSessionToken: sessionToken,
+                    reservationExpiresAt: orderSession.expiresAt
                 }
             });
 
