@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanExpiredOrderSessions, getOrderSessionStats } from '@/actions/checkout/clean-expired-sessions';
+import { expireOldOrders, getOrderExpirationStats } from '@/actions/orders/expire-orders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,20 +34,25 @@ const validateCronAuth = (request: NextRequest) => {
 
 const runCleanup = async (includeStats: boolean = false) => {
     const sessionCleanupResult = await cleanExpiredOrderSessions();
+    const orderExpirationResult = await expireOldOrders();
 
     const result: {
         timestamp: string;
         sessionCleanup: Awaited<ReturnType<typeof cleanExpiredOrderSessions>>;
+        orderExpiration: Awaited<ReturnType<typeof expireOldOrders>>;
         orderSessionStats?: Awaited<ReturnType<typeof getOrderSessionStats>>;
+        orderExpirationStats?: Awaited<ReturnType<typeof getOrderExpirationStats>>;
         success: boolean;
     } = {
         timestamp: new Date().toISOString(),
         sessionCleanup: sessionCleanupResult,
-        success: true
+        orderExpiration: orderExpirationResult,
+        success: sessionCleanupResult !== null && orderExpirationResult.ok
     };
 
     if (includeStats) {
         result.orderSessionStats = await getOrderSessionStats();
+        result.orderExpirationStats = await getOrderExpirationStats();
     }
 
     return result;

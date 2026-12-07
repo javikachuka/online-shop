@@ -24,7 +24,7 @@ export const createMercadoPagoPreference = async (orderId: string, amount: numbe
         console.log(safeTitle);
 
         // URL base por defecto si no está definida
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+        const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
         
         // Create a payment preference
         const preference = {

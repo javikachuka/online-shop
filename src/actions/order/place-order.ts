@@ -169,6 +169,11 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                 };
             });
 
+            // Pedidos offline pendientes: se reservan por 12 hs antes de expirar automáticamente
+            const reservationExpiresAt = selectedPayment.type === 'offline'
+                ? new Date(Date.now() + 12 * 60 * 60 * 1000)
+                : null;
+
             const order = await tx.order.create({
                 data: {
                     userId: userId,
@@ -183,6 +188,7 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                     shippingMethod: shippingInfo.method,
                     paymentMethodId: selectedPayment.id,
                     companyId: defaultCompany.id,
+                    reservationExpiresAt,
                     OrderItem: {
                         createMany: {
                             data: orderItemsData
