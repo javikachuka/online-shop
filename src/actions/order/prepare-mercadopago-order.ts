@@ -35,7 +35,9 @@ export async function prepareMercadoPagoOrder(productIds: ProductToOrder[], addr
             where: {
                 id: {
                     in: productIds.map(product => product.variantId)
-                }
+                },
+                isEnabled: true,
+                product: { isEnabled: true }
             },
             select: {
                 id: true,
