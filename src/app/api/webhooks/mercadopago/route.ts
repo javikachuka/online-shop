@@ -4,6 +4,7 @@ import { MercadoPagoConfig, Payment } from 'mercadopago';
 import { sendOrderPaymentConfirmationEmail } from '@/lib/order-email';
 import { applyStockChange } from '@/lib/stock-movements';
 import { StockMovementType } from '@prisma/client';
+import { verifyMercadoPagoSignature } from '@/lib/mercadopago/signature';
 
 const mercadopago = new MercadoPagoConfig({
     accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
@@ -14,9 +15,41 @@ const mercadopago = new MercadoPagoConfig({
  * Procesa notificaciones de pago y actualiza estados de orden
  */
 export async function POST(request: NextRequest) {
+    let body: any;
+
     try {
-        const body = await request.json();
-        
+        body = await request.json();
+    } catch {
+        console.error('❌ Webhook MP con body inválido');
+        return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const { searchParams } = request.nextUrl;
+
+    // MP firma el id del recurso: si viene en el query string se usa ese, si no el del body.
+    const dataId =
+        searchParams.get('data.id') ??
+        searchParams.get('id') ??
+        (body?.data?.id !== undefined && body?.data?.id !== null ? String(body.data.id) : null);
+
+    const signatureCheck = verifyMercadoPagoSignature({
+        xSignature: request.headers.get('x-signature'),
+        xRequestId: request.headers.get('x-request-id'),
+        dataId,
+    });
+
+    if (!signatureCheck.ok) {
+        const isConfigError = signatureCheck.reason === 'missing_secret';
+
+        console.error('🔒 Webhook MP rechazado:', signatureCheck.reason, { dataId });
+
+        return NextResponse.json(
+            { error: isConfigError ? 'Webhook secret no configurado' : 'Invalid signature' },
+            { status: isConfigError ? 500 : 401 }
+        );
+    }
+
+    try {
         console.log('🔔 Webhook MP recibido:', JSON.stringify(body, null, 2));
 
         // Verificar que sea una notificación de pago
@@ -33,7 +66,7 @@ export async function POST(request: NextRequest) {
 
         // Procesar el pago de forma idempotente
         const result = await processPaymentWebhook(paymentId);
-        
+
         return NextResponse.json(result);
 
     } catch (error) {
