@@ -740,11 +740,14 @@ export const ProductForm = ({
         }else{
             toast.success("Producto creado con éxito")
             if (result.slugAdjusted) {
-                toast.info(`El slug "${slug}" ya existía; se guardó como "${updatedProduct?.slug}".`)
+                const owner = result.slugConflict
+                    ? ` ya lo usa «${result.slugConflict.title}»${result.slugConflict.isEnabled ? '' : ' (desactivado)'}.`
+                    : ' ya estaba en uso.';
+                toast.info(`El slug "${slug}"${owner} Se guardó como "${updatedProduct?.slug}".`)
             }
-            if (updatedProduct?.slug) {
-                router.push(`/admin/product/${updatedProduct.slug}`)
-            }
+            // Volver al listado: el admin confirma de un vistazo que el producto
+            // se creó (y evita reintentar creyendo que el guardado falló).
+            router.push('/admin/products')
         }
         // Opcional: redirigir o limpiar formulario
 

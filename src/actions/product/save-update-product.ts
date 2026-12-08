@@ -13,23 +13,28 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avi
 /**
  * Devuelve un slug libre para un producto nuevo. Si el slug ya está en uso
  * (incluye productos desactivados, porque el borrado es lógico) agrega los
- * sufijos -2, -3, ... igual que los CMS habituales.
+ * sufijos -2, -3, ... igual que los CMS habituales. También informa qué
+ * producto ocupa el slug pedido, para que el admin entienda qué pasó.
  */
 const buildAvailableProductSlug = async (base: string) => {
     const existing = await prisma.product.findMany({
         where: { slug: { startsWith: base } },
-        select: { slug: true },
+        select: { slug: true, title: true, isEnabled: true },
     });
 
-    const taken = new Set(existing.map((product) => product.slug));
-    if (!taken.has(base)) return base;
+    const taken = new Map(existing.map((product) => [product.slug, product]));
+    const directOwner = taken.get(base);
+    if (!directOwner) return { slug: base, conflict: undefined };
 
     let suffix = 2;
     while (taken.has(`${base}-${suffix}`)) {
         suffix += 1;
     }
 
-    return `${base}-${suffix}`;
+    return {
+        slug: `${base}-${suffix}`,
+        conflict: { title: directOwner.title, isEnabled: directOwner.isEnabled },
+    };
 };
     
 
@@ -67,6 +72,7 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
     // Un slug repetido rompe la constraint única de Prisma (P2002). En creación
     // se usa uno libre; en edición se avisa para no cambiar la URL sin querer.
     let slug = requestedSlug;
+    let slugConflict: { title: string; isEnabled: boolean } | undefined;
 
     const description = formData.get("description") as string;
     const tags = formData.get("tags") as string;
@@ -128,7 +134,9 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
                 }
             }
         } else {
-            slug = await buildAvailableProductSlug(requestedSlug);
+            const resolvedSlug = await buildAvailableProductSlug(requestedSlug);
+            slug = resolvedSlug.slug;
+            slugConflict = resolvedSlug.conflict;
         }
 
         const product = await prisma.$transaction(async (tx) => {
@@ -541,6 +549,7 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
             ok: true,
             product,
             slugAdjusted: slug !== requestedSlug,
+            slugConflict,
         };
 
     } catch (error) {
