@@ -4,10 +4,33 @@ import {prisma} from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth.config";
 import { getCloudinary } from "@/lib/cloudinary";
-import { StockMovementType } from "@prisma/client";
+import { Prisma, StockMovementType } from "@prisma/client";
+import { generateSlug } from "@/utils/slug";
 
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+
+/**
+ * Devuelve un slug libre para un producto nuevo. Si el slug ya está en uso
+ * (incluye productos desactivados, porque el borrado es lógico) agrega los
+ * sufijos -2, -3, ... igual que los CMS habituales.
+ */
+const buildAvailableProductSlug = async (base: string) => {
+    const existing = await prisma.product.findMany({
+        where: { slug: { startsWith: base } },
+        select: { slug: true },
+    });
+
+    const taken = new Set(existing.map((product) => product.slug));
+    if (!taken.has(base)) return base;
+
+    let suffix = 2;
+    while (taken.has(`${base}-${suffix}`)) {
+        suffix += 1;
+    }
+
+    return `${base}-${suffix}`;
+};
     
 
 export const saveOrUpdateProduct = async (formData: FormData) => {
@@ -31,7 +54,20 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
     
     const id = formData.get("id") as string | null;
     const title = formData.get("title") as string;
-    const slug = (formData.get("slug") as string).toLowerCase().replace(/ /g, '-').trim();
+    // El slug siempre se normaliza en el servidor: llega del formulario, pero
+    // puede venir vacío o con caracteres que no son válidos para una URL.
+    const requestedSlug = generateSlug((formData.get("slug") as string | null) ?? "") || generateSlug(title ?? "");
+    if (!requestedSlug) {
+        return {
+            ok: false,
+            error: 'No se pudo generar un slug válido. Edita el título o el slug e intenta de nuevo.'
+        }
+    }
+
+    // Un slug repetido rompe la constraint única de Prisma (P2002). En creación
+    // se usa uno libre; en edición se avisa para no cambiar la URL sin querer.
+    let slug = requestedSlug;
+
     const description = formData.get("description") as string;
     const tags = formData.get("tags") as string;
     const diffPrice = formData.get("diffPrice") === "true";
@@ -80,6 +116,21 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
     }
 
     try {
+        if (id) {
+            const slugOwner = await prisma.product.findFirst({
+                where: { slug: requestedSlug, id: { not: id } },
+                select: { id: true },
+            });
+            if (slugOwner) {
+                return {
+                    ok: false,
+                    error: `Ya existe un producto con el slug "${requestedSlug}". Elegí otro slug.`
+                }
+            }
+        } else {
+            slug = await buildAvailableProductSlug(requestedSlug);
+        }
+
         const product = await prisma.$transaction(async (tx) => {
             let currentProduct;
 
@@ -484,11 +535,27 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
 
         revalidatePath(`/admin/products`);
         revalidatePath(`/product/${slug}`);
+        revalidatePath(`/admin/product/${slug}`);
 
-        return { ok: true, product };
+        return {
+            ok: true,
+            product,
+            slugAdjusted: slug !== requestedSlug,
+        };
 
     } catch (error) {
         console.error(error);
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            // meta.target puede venir como array o como nombre del índice
+            // (p. ej. "Product_slug_key"); solo el slug se resuelve con un mensaje claro.
+            const target = JSON.stringify(error.meta?.target ?? '');
+            if (target.includes('slug')) {
+                return {
+                    ok: false,
+                    error: `Ya existe un producto con el slug "${slug}". Recargá la página y probá con otro slug.`
+                }
+            }
+        }
         return { ok: false, error: 'No se pudo salvar el producto. Revisa los logs.' };
     }
 
