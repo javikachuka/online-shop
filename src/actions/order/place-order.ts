@@ -34,27 +34,53 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
 
     console.log("productsID",productIds.map(product => product.variantId));
     
-    const products = await prisma.productVariant.findMany({
-        where: {
-            id: {
-                in: productIds.map(product => product.variantId)
-            }
-        },
-        select: {
-            id: true,
-            sku: true,
-            price: true,
-            stock: true,
-            discountPercent: true,
-            product: {
-                select: {
-                    id: true,
-                    title: true,
-                    slug: true,
-                }
+    const requestedVariantIds = new Set(productIds.map(product => product.variantId));
+
+    const [products, paymentMethod] = await Promise.all([
+        prisma.productVariant.findMany({
+            where: {
+                id: {
+                    in: productIds.map(product => product.variantId)
+                },
+                isEnabled: true,
+                product: { isEnabled: true }
             },
+            select: {
+                id: true,
+                sku: true,
+                price: true,
+                stock: true,
+                discountPercent: true,
+                product: {
+                    select: {
+                        id: true,
+                        title: true,
+                        slug: true,
+                    }
+                },
+            }
+        }),
+        prisma.paymentMethod.findFirst({
+            where: {
+                id: selectedPayment.id,
+                isEnabled: true
+            }
+        })
+    ]);
+
+    if (products.length !== requestedVariantIds.size) {
+        return {
+            ok: false,
+            message: 'Algunos productos ya no están disponibles'
         }
-    });
+    }
+
+    if (!paymentMethod) {
+        return {
+            ok: false,
+            message: 'El método de pago seleccionado no está disponible'
+        }
+    }
 
     console.log(products);
     
@@ -90,8 +116,8 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
 
     // Descuento por método de pago (SOLO sobre productos, NO sobre envío)
     let paymentDiscount = 0;
-    if (selectedPayment.discountPercent && selectedPayment.discountPercent > 0) {
-        paymentDiscount = ((subTotal - discountsPorVariante) * (selectedPayment.discountPercent / 100));
+    if (paymentMethod.discountPercent && paymentMethod.discountPercent > 0) {
+        paymentDiscount = ((subTotal - discountsPorVariante) * (paymentMethod.discountPercent / 100));
     }
 
     // Suma total de descuentos (variante + método de pago)
@@ -170,7 +196,7 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
             });
 
             // Pedidos offline pendientes: se reservan por 12 hs antes de expirar automáticamente
-            const reservationExpiresAt = selectedPayment.type === 'offline'
+            const reservationExpiresAt = paymentMethod.type === 'offline'
                 ? new Date(Date.now() + 12 * 60 * 60 * 1000)
                 : null;
 
@@ -186,7 +212,7 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                     shippingCost: shippingInfo.cost,
                     freeShipping: shippingInfo.isFree,
                     shippingMethod: shippingInfo.method,
-                    paymentMethodId: selectedPayment.id,
+                    paymentMethodId: paymentMethod.id,
                     companyId: defaultCompany.id,
                     reservationExpiresAt,
                     OrderItem: {
@@ -223,8 +249,8 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                     orderId: order.id,
                     type: 'payment',
                     amount: paymentDiscount,
-                    percent: selectedPayment.discountPercent,
-                    description: `Descuento por método de pago (${selectedPayment.name})`
+                    percent: paymentMethod.discountPercent,
+                    description: `Descuento por método de pago (${paymentMethod.name})`
                 }];
             }
 
@@ -261,7 +287,7 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
     
         })
 
-        if (selectedPayment.type === 'offline') {
+        if (paymentMethod.type === 'offline') {
             const emailResult = await sendOrderTransferInstructionsEmail(prismaTx.order.id);
             if (!emailResult.ok) {
                 console.error(`⚠️ No se pudo enviar el email de transferencia para la orden ${prismaTx.order.id}: ${emailResult.message}`);
