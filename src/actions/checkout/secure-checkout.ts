@@ -141,7 +141,9 @@ export const createSecureCheckout = async (
             // 2.2 Obtener productos con precios actuales de BD
             const variants = await tx.productVariant.findMany({
                 where: {
-                    id: { in: items.map(item => item.variantId) }
+                    id: { in: items.map(item => item.variantId) },
+                    isEnabled: true,
+                    product: { isEnabled: true }
                 },
                 include: {
                     product: true
@@ -345,13 +347,16 @@ export const createSecureCheckout = async (
                 });
             }
 
-            // Obtener método de pago para calcular su descuento
-            const paymentMethod = await tx.paymentMethod.findUnique({
-                where: { id: paymentMethodId }
+            // Obtener método de pago para calcular su descuento (debe seguir activo)
+            const paymentMethod = await tx.paymentMethod.findFirst({
+                where: {
+                    id: paymentMethodId,
+                    isEnabled: true
+                }
             });
 
             if (!paymentMethod) {
-                throw new Error('Método de pago no encontrado');
+                throw new Error('Método de pago no disponible');
             }
 
             // Aplicar descuento del método de pago (si existe)
