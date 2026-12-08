@@ -15,6 +15,7 @@ import { Toaster, toast } from 'sonner';
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal/Modal"; // Asume que tienes un componente Modal reutilizable
 import { isGeneralProductImage } from "@/utils/product-image-utils";
+import { generateSlug } from "@/utils/slug";
 
 interface ComboAttribute {
     attributeId: string;
@@ -155,21 +156,6 @@ export const ProductForm = ({
         return /^[a-z0-9-]+$/.test(slug) && slug.length > 0;
     };
 
-    // Slug generator without lodash
-    const deburr = (str: string) => {
-        // Remove accents/diacritics
-        return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    };
-
-    const generateSlug = (title: string) => {
-        let slug = deburr(title)
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, '-') // espacios medios por -
-            .replace(/[^a-z0-9-]/g, ''); // solo letras, números y guiones
-        return slug;
-    };
-
     useEffect(() => {
         if (product?.variants && product.variants.length > 0) {
             setVariants(
@@ -267,7 +253,7 @@ export const ProductForm = ({
     const {
         handleSubmit,
         register,
-        formState: { isValid },
+        formState: { isValid, isSubmitting },
         getValues,
         setValue,
         watch,
@@ -684,7 +670,7 @@ export const ProductForm = ({
     };
 
     const handleSubmitForm = async (data: FormInputs) => {
-        if(!isValid) return;
+        if(!isValid || isSubmitting) return;
         if (!validateProductForm()) return;
         if (!validateVariantAttributes()) {
             alert('Todos los variantes deben tener los mismos tipos de atributos.');
@@ -712,7 +698,7 @@ export const ProductForm = ({
             formData.append('id', product.id);
         }
         formData.append('title', data.title);
-        formData.append('slug', data.slug);
+        formData.append('slug', slug);
         formData.append('description', data.description);
         formData.append('tags', data.tags);
         formData.append('diffPrice', String(data.diffPrice));
@@ -735,12 +721,15 @@ export const ProductForm = ({
         formData.append('visualAttributeId', visualAttributeId || "");
 
         // Enviar a server action o API
-        const {ok, product:updatedProduct, error} = await saveOrUpdateProduct(formData);
+        const result = await saveOrUpdateProduct(formData);
         // Manejar respuesta, mostrar notificación, etc.
-        if(!ok){
-            toast.error(error || `Error al guardar el producto`);
+        if(!result.ok){
+            toast.error(result.error || `Error al guardar el producto`);
             return;
         }
+
+        const updatedProduct = result.product;
+
         if(product?.id){
             toast.success("Producto actualizado con éxito")
             if(updatedProduct?.slug && updatedProduct?.slug !== product.slug){
@@ -750,9 +739,15 @@ export const ProductForm = ({
             }
         }else{
             toast.success("Producto creado con éxito")
-            if (updatedProduct?.slug) {
-                router.push(`/admin/product/${updatedProduct.slug}`)
+            if (result.slugAdjusted) {
+                const owner = result.slugConflict
+                    ? ` ya lo usa «${result.slugConflict.title}»${result.slugConflict.isEnabled ? '' : ' (desactivado)'}.`
+                    : ' ya estaba en uso.';
+                toast.info(`El slug "${slug}"${owner} Se guardó como "${updatedProduct?.slug}".`)
             }
+            // Volver al listado: el admin confirma de un vistazo que el producto
+            // se creó (y evita reintentar creyendo que el guardado falló).
+            router.push('/admin/products')
         }
         // Opcional: redirigir o limpiar formulario
 
@@ -1323,8 +1318,12 @@ export const ProductForm = ({
                 </section>
             </div>
             <div className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 px-5 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur sm:px-8">
-                <button type="submit" className="btn-primary block px-6 py-3 text-lg">
-                    Guardar
+                <button
+                    type="submit"
+                    className="btn-primary block px-6 py-3 text-lg disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={isSubmitting}
+                >
+                    {isSubmitting ? "Guardando..." : "Guardar"}
                 </button>
             </div>
             <Toaster
