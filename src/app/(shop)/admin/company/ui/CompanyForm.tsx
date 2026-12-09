@@ -16,7 +16,7 @@ import {
   IoCheckmarkCircleOutline,
   IoAlertCircleOutline
 } from 'react-icons/io5';
-import { toast, Toaster } from 'sonner';
+import { toast } from 'sonner';
 
 interface CompanyFormProps {
   company?: Company | null;
@@ -666,9 +666,6 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
           </button>
         </div>
       </form>
-      <Toaster
-            position="bottom-right"
-        />
     </div>
   );
 };

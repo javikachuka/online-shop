@@ -6,36 +6,10 @@ import { auth } from "@/auth.config";
 import { getCloudinary } from "@/lib/cloudinary";
 import { Prisma, StockMovementType } from "@prisma/client";
 import { generateSlug } from "@/utils/slug";
+import { buildAvailableProductSlug } from "@/lib/product-slug";
 
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-
-/**
- * Devuelve un slug libre para un producto nuevo. Si el slug ya está en uso
- * (incluye productos desactivados, porque el borrado es lógico) agrega los
- * sufijos -2, -3, ... igual que los CMS habituales. También informa qué
- * producto ocupa el slug pedido, para que el admin entienda qué pasó.
- */
-const buildAvailableProductSlug = async (base: string) => {
-    const existing = await prisma.product.findMany({
-        where: { slug: { startsWith: base } },
-        select: { slug: true, title: true, isEnabled: true },
-    });
-
-    const taken = new Map(existing.map((product) => [product.slug, product]));
-    const directOwner = taken.get(base);
-    if (!directOwner) return { slug: base, conflict: undefined };
-
-    let suffix = 2;
-    while (taken.has(`${base}-${suffix}`)) {
-        suffix += 1;
-    }
-
-    return {
-        slug: `${base}-${suffix}`,
-        conflict: { title: directOwner.title, isEnabled: directOwner.isEnabled },
-    };
-};
     
 
 export const saveOrUpdateProduct = async (formData: FormData) => {
