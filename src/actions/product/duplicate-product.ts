@@ -20,6 +20,16 @@ const buildCopyTitle = (title: string) => {
 };
 
 /**
+ * Base del slug de la copia. Si el producto ya es una copia
+ * (`x-copia`, `x-copia-2`, ...) se descarta ese sufijo para que duplicar la
+ * copia genere `x-copia-2` en lugar de encadenar `x-copia-copia`.
+ */
+const buildCopySlugBase = (slug: string) => {
+    const match = slug.match(/^(.*)-copia(?:-\d+)?$/);
+    return match ? match[1] : slug;
+};
+
+/**
  * Duplica un producto como copia desactivada.
  *
  * Se copian datos de catálogo (título, descripción, tags, categorías,
@@ -69,7 +79,7 @@ export const duplicateProduct = async (productId: string) => {
             }
         }
 
-        const { slug } = await buildAvailableProductSlug(`${original.slug}-copia`);
+        const { slug } = await buildAvailableProductSlug(`${buildCopySlugBase(original.slug)}-copia`);
 
         const copy = await prisma.$transaction(async (tx) => {
             const createdProduct = await tx.product.create({

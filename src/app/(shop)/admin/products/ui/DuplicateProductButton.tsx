@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { duplicateProduct } from '@/actions';
@@ -13,26 +13,34 @@ interface Props {
 export const DuplicateProductButton = ({ productId, productTitle }: Props) => {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
+    // El estado `loading` no alcanza para dos clicks en el mismo tick (ambos
+    // verían `false` antes del re-render): este ref corta el segundo disparo.
+    const inFlight = useRef(false);
 
     const handleDuplicate = async () => {
-        if (loading) return;
+        if (inFlight.current) return;
 
+        inFlight.current = true;
         setLoading(true);
+
         try {
             const result = await duplicateProduct(productId);
 
             if (!result.ok) {
                 toast.error(result.error || 'No se pudo duplicar el producto');
+                inFlight.current = false;
+                setLoading(false);
                 return;
             }
 
             toast.success(
                 `Copia de "${productTitle}" creada desactivada. Revisá los datos, asigná stock y SKU, y activala al guardar.`
             );
+            // No se rehabilita el botón: el componente se desmonta al navegar.
             router.push(`/admin/product/${result.slug}`);
         } catch {
             toast.error('Ocurrió un error al duplicar el producto');
-        } finally {
+            inFlight.current = false;
             setLoading(false);
         }
     };

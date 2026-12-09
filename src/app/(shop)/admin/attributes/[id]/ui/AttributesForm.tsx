@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AttributeWithValues } from "@/interfaces";
 import { saveUpdateAttribute } from "@/actions";
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 import { useRouter } from "next/navigation";
 
 
@@ -150,9 +150,6 @@ export const AttributesForm = ({ attribute }: Props) => {
                     {isSubmitting ? 'Guardando...' : 'Guardar'}
                 </button>
             </div>
-            <Toaster
-                position="bottom-right"
-            />
         </form>
     );
 };

@@ -7,7 +7,6 @@ import { getPaginatedProducts } from "@/actions/product/get-paginated-products";
 import { Pagination, ProductImage, SearchForm, Title } from "@/components";
 import { DeleteProductButton } from "./ui/DeleteProductButton";
 import { DuplicateProductButton } from "./ui/DuplicateProductButton";
-import { Toaster } from "sonner";
 
 import Link from "next/link";
 
@@ -187,7 +186,6 @@ export default async function OrdersPage({ searchParams }: Props) {
                 {totalPages && totalPages > 1 && (
                     <Pagination totalPages={totalPages}/>
                 )}
-                <Toaster position="bottom-right" />
             </div>
                 </>
             )}
