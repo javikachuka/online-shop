@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { createAdminStockMovement } from '@/actions/stock/admin-stock-movements';
 import { useRouter } from 'next/navigation';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 
 interface VariantRow {
   id: string;
@@ -262,8 +262,6 @@ export const StockAdminPanel = ({ variants, movements }: Props) => {
           </table>
         </div>
       </section>
-
-      <Toaster position="bottom-right" />
     </div>
   );
 };

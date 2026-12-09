@@ -11,7 +11,7 @@ import { CategoryCheckboxTree } from "./CategoryCheckboxTree";
 import { useForm } from "react-hook-form";
 import { IoCloseOutline } from "react-icons/io5";
 import { saveOrUpdateProduct, addAttributeValue } from "@/actions";
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal/Modal"; // Asume que tienes un componente Modal reutilizable
 import { isGeneralProductImage } from "@/utils/product-image-utils";
@@ -1326,9 +1326,6 @@ export const ProductForm = ({
                     {isSubmitting ? "Guardando..." : "Guardar"}
                 </button>
             </div>
-            <Toaster
-                    position="bottom-right"
-                />
             {/* Modal para agregar/editar variante */}
             <Modal open={variantModalOpen} onClose={closeVariantModal} title={editVariantIndex !== null ? "Editar variante" : "Agregar variante"}>
                 <div className="flex flex-wrap gap-2 mb-2">

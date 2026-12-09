@@ -6,6 +6,7 @@ export const revalidate = 0;
 import { getPaginatedProducts } from "@/actions/product/get-paginated-products";
 import { Pagination, ProductImage, SearchForm, Title } from "@/components";
 import { DeleteProductButton } from "./ui/DeleteProductButton";
+import { DuplicateProductButton } from "./ui/DuplicateProductButton";
 
 import Link from "next/link";
 
@@ -163,13 +164,17 @@ export default async function OrdersPage({ searchParams }: Props) {
                                             >
                                                 Editar
                                             </Link>
+                                            <DuplicateProductButton
+                                                productId={product.id}
+                                                productTitle={product.title}
+                                            />
                                             {product.isEnabled ? (
                                                 <DeleteProductButton
                                                     productId={product.id}
                                                     productTitle={product.title}
                                                 />
                                             ) : (
-                                                <span className="text-sm text-gray-400">Eliminado</span>
+                                                <span className="text-sm text-gray-400">Desactivado</span>
                                             )}
                                         </div>
                                     </td>

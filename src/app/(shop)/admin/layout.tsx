@@ -1,5 +1,6 @@
 import { auth } from "@/auth.config";
 import { redirect } from "next/navigation";
+import { Toaster } from "sonner";
 
 export default async function AdminLayout({
   children,
@@ -16,5 +17,12 @@ export default async function AdminLayout({
     redirect("/");
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {/* Un único Toaster por layout: así los toasts sobreviven a la
+          navegación entre pantallas del admin (ej. duplicar producto). */}
+      <Toaster position="bottom-right" />
+    </>
+  );
 }

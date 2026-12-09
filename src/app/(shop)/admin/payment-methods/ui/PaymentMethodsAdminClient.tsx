@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast, Toaster } from "sonner";
+import { toast } from "sonner";
 import { Title } from "@/components";
 import { Modal } from "@/components/ui/modal/Modal";
 import { PaymentMethod } from "@/interfaces";
@@ -146,8 +146,6 @@ export const PaymentMethodsAdminClient = ({ paymentMethods }: Props) => {
       >
         <PaymentMethodForm paymentMethod={editPaymentMethod} onClose={closeModal} />
       </Modal>
-
-      <Toaster position="bottom-right" />
     </>
   );
 };

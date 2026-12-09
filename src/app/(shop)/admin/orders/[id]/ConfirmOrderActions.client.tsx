@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { confirmOrCancelOrder, markOrderAsDelivered } from "@/actions";
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 
 
 export function ConfirmOrderActions({ orderId, isPaid, status, orderStatus }: { orderId: string; isPaid: boolean; status: string|null; orderStatus: string|null }) {
@@ -123,9 +123,6 @@ export function ConfirmOrderActions({ orderId, isPaid, status, orderStatus }: { 
                     </div>
                 )}
             </div>
-            <Toaster
-                position="bottom-right"
-            />
         </>
     );
 }
