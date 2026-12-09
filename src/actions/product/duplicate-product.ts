@@ -4,6 +4,7 @@ import { auth } from "@/auth.config";
 import { prisma } from "@/lib/prisma";
 import { buildAvailableProductSlug } from "@/lib/product-slug";
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * Título de la copia: agrega "(copia)" o incrementa el contador si ya venía de
@@ -176,6 +177,10 @@ export const duplicateProduct = async (productId: string) => {
 
     } catch (error) {
         console.error('Error duplicating product:', error);
+        Sentry.captureException(error, {
+            tags: { action: "duplicateProduct" },
+            extra: { productId },
+        });
         return {
             ok: false,
             error: 'No se pudo duplicar el producto. Revisa los logs.'
