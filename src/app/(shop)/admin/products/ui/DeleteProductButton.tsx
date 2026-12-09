@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast, Toaster } from 'sonner';
+import { toast } from 'sonner';
 import { setProductEnabled } from '@/actions/product/set-product-enabled';
 
 interface Props {
@@ -75,7 +75,6 @@ export const DeleteProductButton = ({ productId, productTitle }: Props) => {
           </div>
         </div>
       )}
-      <Toaster position="bottom-right" />
     </>
   );
 };
