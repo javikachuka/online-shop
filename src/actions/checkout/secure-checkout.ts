@@ -7,6 +7,7 @@ import { Address } from "@/interfaces";
 import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
 import { runOpportunisticSessionCleanup } from "./opportunistic-session-cleanup";
+import * as Sentry from "@sentry/nextjs";
 
 const mercadopago = new MercadoPagoConfig({
     accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
@@ -556,7 +557,7 @@ export const createSecureCheckout = async (
         };
 
     } catch (error: any) {
-        console.error('❌ Error en checkout seguro:', error);
+        console.error('Error en checkout seguro:', error);
 
         const rawMessage = error instanceof Error ? error.message : '';
         const isInternalError =
@@ -564,10 +565,15 @@ export const createSecureCheckout = async (
             rawMessage.includes('PrismaClient') ||
             rawMessage.includes('Argument `');
 
+        Sentry.captureException(error, {
+            tags: { action: 'createSecureCheckout' },
+            extra: { paymentMethodId, itemCount: items?.length },
+        });
+
         return {
             ok: false,
             error: isInternalError
-                ? 'No pudimos iniciar el pago en este momento. Intentá nuevamente.'
+                ? 'No pudimos iniciar el pago en este momento. Intenta nuevamente.'
                 : rawMessage || 'Error interno al procesar el checkout'
         };
     }

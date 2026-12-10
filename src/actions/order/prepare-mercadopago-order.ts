@@ -3,6 +3,7 @@
 import { auth } from "@/auth.config";
 import { Address, PaymentMethod } from "@/interfaces";
 import {prisma} from "@/lib/prisma";
+import * as Sentry from "@sentry/nextjs";
 
 
 interface ProductToOrder {
@@ -144,6 +145,10 @@ export async function prepareMercadoPagoOrder(productIds: ProductToOrder[], addr
         console.error('Error preparing MercadoPago order:', error);
         
         if (error.message && error.message.includes('Producto')) {
+        Sentry.captureException(error, {
+            tags: { action: "prepareMercadoPagoOrder" },
+            extra: { userId, paymentMethodId: selectedPayment?.id },
+        });
             return {
                 ok: false,
                 error: error.message
