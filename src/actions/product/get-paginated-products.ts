@@ -58,8 +58,17 @@ export const getPaginatedProducts = async (
                         id: true,
                         sku: true,
                         price: true,
-                        stock: true
-                    }
+                        stock: true,
+                        isEnabled: true,
+                        discountPercent: true,
+                        attributes: {
+                            select: {
+                                attribute: { select: { name: true } },
+                                value: { select: { value: true } }
+                            }
+                        }
+                    },
+                    orderBy: { order: 'asc' }
                 },
                 categories: {
                     include: {
