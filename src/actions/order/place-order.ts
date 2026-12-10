@@ -8,6 +8,7 @@ import { sendOrderTransferInstructionsEmail } from "@/lib/order-email";
 import { applyStockChange } from "@/lib/stock-movements";
 import { StockMovementType } from "@prisma/client";
 import { buildOrderAnalyticsSummary } from "@/lib/analytics/order-analytics";
+import * as Sentry from "@sentry/nextjs";
 
 
 interface ProductToOrder {
@@ -306,26 +307,30 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
         const message = typeof error?.message === 'string' ? error.message : '';
 
         // Errores conocidos y seguros para mostrar al usuario
-        if (
+        const isKnownError =
             message.startsWith('Stock insuficiente para') ||
             message.includes('No se pudo procesar la cantidad solicitada') ||
-            message.includes('No se encontró una empresa configurada') ||
-            message.includes('Producto')
-        ) {
+            message.includes('No se encontrA3 una empresa configurada') ||
+            message.includes('Producto');
+
+        if (isKnownError) {
             return {
                 ok: false,
                 message
-            }
+            };
         }
+
+        Sentry.captureException(error, {
+            tags: { action: "placeOrder" },
+            extra: { userId, paymentMethodId: selectedPayment?.id, message },
+        });
 
         // Errores de base de datos u otros
         return {
             ok: false,
-            message: 'Ocurrió un error al procesar la orden. Intenta nuevamente.'
-        }
+            message: 'OcurriA3 un error al procesar la orden. Intenta nuevamente.'
+        };
     }
-
-    
 
 }
 // This function simulates placing an order by sending a POST request to an API endpoint.

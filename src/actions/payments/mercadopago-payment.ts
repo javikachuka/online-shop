@@ -3,6 +3,7 @@
 import {prisma} from "@/lib/prisma";
 import {MercadoPagoConfig, Preference, Payment} from "mercadopago"
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 
 const mercadopago = new MercadoPagoConfig({
     accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
@@ -72,6 +73,10 @@ export const createMercadoPagoPreference = async (orderId: string, amount: numbe
         };
     } catch (error) {
         console.error('Error creating Mercado Pago payment:', error);
+        Sentry.captureException(error, {
+            tags: { action: "createMercadoPagoPreference" },
+            extra: { orderId, amount },
+        });
         return {
             ok: false,
             error: 'Failed to create Mercado Pago payment'
@@ -115,6 +120,10 @@ export const validateMercadoPagoPayment = async (mpId: string) => {
 
     } catch (error) {
         console.error('Error validando pago de Mercado Pago:', error);
+        Sentry.captureException(error, {
+            tags: { action: "validateMercadoPagoPayment_legacy" },
+            extra: { mpId },
+        });
         return { ok: false, error: 'Error validando pago de Mercado Pago' };
     }
 };

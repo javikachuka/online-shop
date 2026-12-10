@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth.config";
 import { prisma } from "@/lib/prisma";
+import * as Sentry from "@sentry/nextjs";
 
 export const cancelCheckoutSession = async (sessionToken: string) => {
     if (!sessionToken) {
@@ -73,6 +74,10 @@ export const cancelCheckoutSession = async (sessionToken: string) => {
         };
     } catch (error) {
         console.error('❌ Error cancelando OrderSession:', error);
+        Sentry.captureException(error, {
+            tags: { action: "cancelCheckoutSession" },
+            extra: { sessionToken },
+        });
         return {
             ok: false,
             error: 'No se pudo liberar la reserva activa'

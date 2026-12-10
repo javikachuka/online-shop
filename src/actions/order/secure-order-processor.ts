@@ -2,6 +2,7 @@
 
 import {prisma} from "@/lib/prisma";
 import { validateMercadoPagoPayment, validatePaymentIntegrity } from "../payments/validate-mercadopago-payment";
+import * as Sentry from "@sentry/nextjs";
 
 interface SecureOrderProcessResult {
     ok: boolean;
@@ -131,6 +132,10 @@ export const processSecureOrder = async (
 
     } catch (error) {
         console.error('Error processing secure order:', error);
+        Sentry.captureException(error, {
+            tags: { action: "secureOrderProcessor.prepareSecureOrder" },
+            extra: {},
+        });
         return {
             ok: false,
             error: 'Internal error processing order'
@@ -246,6 +251,10 @@ export const validateOrderIntegrity = async (orderId: string): Promise<{
 
     } catch (error) {
         console.error('Error validating order integrity:', error);
+        Sentry.captureException(error, {
+            tags: { action: "validateOrderIntegrity" },
+            extra: { orderId },
+        });
         return {
             ok: false,
             error: 'Internal error validating order'

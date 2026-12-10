@@ -4,6 +4,7 @@ import { Address, PaymentMethod } from "@/interfaces";
 import {prisma} from "@/lib/prisma";
 import { applyStockChange } from "@/lib/stock-movements";
 import { StockMovementType } from "@prisma/client";
+import * as Sentry from "@sentry/nextjs";
 
 interface ProductToOrder {
   variantId: string;
@@ -177,6 +178,10 @@ export async function createOrderAfterPayment(orderData: OrderData, transactionI
         console.error('Error creating order after payment:', error);
         
         if (error.message && error.message.includes('Producto')) {
+        Sentry.captureException(error, {
+            tags: { action: "createOrderAfterPayment" },
+            extra: { transactionId, userId: orderData?.userId },
+        });
             return {
                 ok: false,
                 error: error.message

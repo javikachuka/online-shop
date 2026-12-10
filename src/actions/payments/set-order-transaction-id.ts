@@ -1,6 +1,7 @@
 'use server'
 
 import {prisma} from "@/lib/prisma";
+import * as Sentry from "@sentry/nextjs";
 
 
 export const setOrderTransactionId = async (orderId: string, transactionId: string) => {
@@ -23,6 +24,10 @@ export const setOrderTransactionId = async (orderId: string, transactionId: stri
         };
     } catch (error) {
         console.error('Error updating order transaction ID:', error);
+        Sentry.captureException(error, {
+            tags: { action: "setOrderTransactionId" },
+            extra: { orderId, transactionId },
+        });
         return {
             ok: false,
             error: 'Failed to update order transaction ID'

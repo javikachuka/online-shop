@@ -4,6 +4,7 @@ import { PayPalOrderStatusResponse } from "@/interfaces";
 import {prisma} from "@/lib/prisma";
 import { stat } from "fs";
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 
 export const paypalCheckPayment = async (transactionId: string) => {
 
@@ -77,6 +78,14 @@ export const paypalCheckPayment = async (transactionId: string) => {
             };
             
         } catch (error) {
+        Sentry.captureException(error, {
+            tags: { action: "paypalCheckPayment" },
+            extra: { transactionId },
+        });
+        Sentry.captureException(error, {
+            tags: { action: "paypalCheckPayment.updateOrder" },
+            extra: { transactionId, orderId },
+        });
             return {
                 ok: false,
                 message: 'El pago no pudo realizarse con exito'
@@ -126,6 +135,10 @@ const getPayPalBearerToken = async () => {
         
     } catch (error) {
         console.error('Error getting PayPal bearer token:', error);
+        Sentry.captureException(error, {
+            tags: { action: "paypalCheckPayment.getBearerToken" },
+            extra: {},
+        });
         return {
             ok: false,
             error: 'Failed to get PayPal bearer token'
@@ -159,6 +172,7 @@ const verifyPayPalPayment = async (transactionId: string, authToken: string): Pr
         
     } catch (error) {
         console.error('Error verifying PayPal payment:', error);
+        Sentry.captureException(error, { tags: { action: "paypalCheckPayment.verifyPayPalPayment" }, extra: { transactionId } });
         return null
     }
 }
