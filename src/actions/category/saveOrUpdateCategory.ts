@@ -26,6 +26,7 @@ export const saveOrUpdateCategory = async ({ id, name, slug, description, parent
           isExpanded: isExpanded ?? false,
         },
       });
+      revalidatePath('/sitemap.xml');
       return { ok: true, category };
     } else {
       // Create new category
@@ -40,6 +41,7 @@ export const saveOrUpdateCategory = async ({ id, name, slug, description, parent
         },
       });
       revalidatePath('/admin/categorias');
+      revalidatePath('/sitemap.xml');
       return { ok: true, category };
     }
   } catch (error) {

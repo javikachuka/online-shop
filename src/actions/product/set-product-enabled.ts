@@ -38,6 +38,7 @@ export const setProductEnabled = async (productId: string, isEnabled: boolean) =
     revalidatePath('/admin/products');
     revalidatePath('/');
     revalidatePath(`/product/${product.slug}`);
+    revalidatePath('/sitemap.xml');
 
     return {
       ok: true as const,
