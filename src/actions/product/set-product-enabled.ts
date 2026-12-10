@@ -2,7 +2,7 @@
 
 import { auth } from '@/auth.config';
 import { prisma } from '@/lib/prisma';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 
 export const setProductEnabled = async (productId: string, isEnabled: boolean) => {
   const session = await auth();
@@ -38,7 +38,7 @@ export const setProductEnabled = async (productId: string, isEnabled: boolean) =
     revalidatePath('/admin/products');
     revalidatePath('/');
     revalidatePath(`/product/${product.slug}`);
-    revalidatePath('/sitemap.xml');
+    revalidateTag('sitemap');
 
     return {
       ok: true as const,
