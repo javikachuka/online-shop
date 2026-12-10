@@ -519,6 +519,7 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
         revalidatePath(`/admin/products`);
         revalidatePath(`/product/${slug}`);
         revalidatePath(`/admin/product/${slug}`);
+        revalidatePath('/sitemap.xml');
 
         return {
             ok: true,
