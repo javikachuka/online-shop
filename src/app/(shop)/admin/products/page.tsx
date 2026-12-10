@@ -140,12 +140,68 @@ export default async function OrdersPage({ searchParams }: Props) {
                                         <span className="text-sm text-gray-400">Sin categoría</span>
                                     )}
                                 </td>
-                                    <td>
-                                        {product.variants.map((variant) => (
-                                            <div key={variant.id} className="text-sm text-gray-600">
-                                                SKU: {variant.sku} - Precio: ${variant.price} - Stock: {variant.stock}
+                                    <td className="px-6 py-4 align-top">
+                                        <div className="flex flex-col gap-1.5 min-w-[260px] max-w-[360px]">
+                                            <span className="text-xs text-gray-500">
+                                                {product.variants.length} variante{product.variants.length === 1 ? '' : 's'}
+                                            </span>
+                                            {product.variants.length === 0 && (
+                                                <span className="text-xs text-gray-400">Sin variantes</span>
+                                            )}
+                                            <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1">
+                                                {product.variants.map((variant) => {
+                                                    const attrs = variant.attributes
+                                                        ?.map((a) => a.value?.value)
+                                                        .filter(Boolean)
+                                                        .join(' / ');
+                                                    const label = attrs || 'Sin atributos';
+                                                    const sku = variant.sku?.trim();
+                                                    const hasDiscount = (variant.discountPercent ?? 0) > 0;
+                                                    const finalPrice = hasDiscount
+                                                        ? Math.round(variant.price * (1 - (variant.discountPercent ?? 0) / 100))
+                                                        : variant.price;
+
+                                                    return (
+                                                        <div
+                                                            key={variant.id}
+                                                            className={`rounded border px-2 py-1 text-xs ${
+                                                                variant.isEnabled === false
+                                                                    ? 'border-gray-200 bg-gray-50 text-gray-400'
+                                                                    : 'border-gray-200 bg-white text-gray-700'
+                                                            }`}
+                                                            title={sku ? `SKU: ${sku}` : undefined}
+                                                        >
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className={`font-medium truncate ${variant.isEnabled === false ? 'line-through' : ''}`}>
+                                                                    {label}
+                                                                </span>
+                                                                <span className="whitespace-nowrap text-gray-500">
+                                                                    stock {variant.stock}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                                                                <span className="whitespace-nowrap">
+                                                                    ${finalPrice.toLocaleString('es-AR')}
+                                                                    {hasDiscount && (
+                                                                        <span className="ml-1 text-green-600">-{variant.discountPercent}%</span>
+                                                                    )}
+                                                                </span>
+                                                                {sku ? (
+                                                                    <span className="truncate text-[11px] text-gray-400 max-w-[140px]">
+                                                                        SKU {sku}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="text-[11px] text-gray-300">Sin SKU</span>
+                                                                )}
+                                                            </div>
+                                                            {variant.isEnabled === false && (
+                                                                <span className="text-[11px] text-amber-600">Desactivada</span>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
-                                        ))}
+                                        </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-center">
                                         {
