@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 export const saveOrUpdateCategory = async ({ id, name, slug, description, parentId, isEnabled, isExpanded }: {
   id?: string;
@@ -26,7 +26,7 @@ export const saveOrUpdateCategory = async ({ id, name, slug, description, parent
           isExpanded: isExpanded ?? false,
         },
       });
-      revalidatePath('/sitemap.xml');
+      revalidateTag('sitemap');
       return { ok: true, category };
     } else {
       // Create new category
@@ -41,7 +41,7 @@ export const saveOrUpdateCategory = async ({ id, name, slug, description, parent
         },
       });
       revalidatePath('/admin/categorias');
-      revalidatePath('/sitemap.xml');
+      revalidateTag('sitemap');
       return { ok: true, category };
     }
   } catch (error) {

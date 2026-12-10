@@ -1,7 +1,7 @@
 'use server'
 
 import {prisma} from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { auth } from "@/auth.config";
 import { getCloudinary } from "@/lib/cloudinary";
 import { Prisma, StockMovementType } from "@prisma/client";
@@ -519,7 +519,7 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
         revalidatePath(`/admin/products`);
         revalidatePath(`/product/${slug}`);
         revalidatePath(`/admin/product/${slug}`);
-        revalidatePath('/sitemap.xml');
+        revalidateTag('sitemap');
 
         return {
             ok: true,
