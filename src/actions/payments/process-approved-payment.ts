@@ -7,6 +7,7 @@ import { applyStockChange } from '@/lib/stock-movements';
 import { StockMovementType } from '@prisma/client';
 import { OrderAnalyticsSummary } from '@/types/analytics';
 import { buildOrderAnalyticsSummary } from '@/lib/analytics/order-analytics';
+import * as Sentry from "@sentry/nextjs";
 
 interface ProcessApprovedPaymentResult {
     ok: boolean;
@@ -109,6 +110,10 @@ export const processApprovedPayment = async (paymentId: string): Promise<Process
 
     } catch (error: any) {
         console.error('❌ Error procesando pago aprobado:', error);
+        Sentry.captureException(error, {
+            tags: { action: "processApprovedPayment" },
+            extra: { paymentId },
+        });
         return {
             ok: false,
             error: error.message || 'Error interno al procesar el pago'
@@ -220,6 +225,10 @@ async function handleApprovedPayment(
 
     } catch (error: any) {
         console.error('❌ Error procesando pago aprobado:', error);
+        Sentry.captureException(error, {
+            tags: { action: "processApprovedPayment.handleApprovedPayment" },
+            extra: { orderId, paymentId },
+        });
         return {
             ok: false,
             error: error.message || 'Error al procesar pago aprobado'
@@ -284,6 +293,10 @@ async function handleRejectedPayment(
 
     } catch (error: any) {
         console.error('❌ Error procesando pago rechazado:', error);
+        Sentry.captureException(error, {
+            tags: { action: "processApprovedPayment.handleRejectedPayment" },
+            extra: { orderId, paymentId, status },
+        });
         return {
             ok: false,
             error: error.message || 'Error al procesar pago rechazado'

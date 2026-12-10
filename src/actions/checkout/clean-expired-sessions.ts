@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * Limpia OrderSessions expiradas y libera sus reservas de stock
@@ -133,6 +134,10 @@ export const getOrderSessionStats = async () => {
 
     } catch (error) {
         console.error('❌ Error obteniendo estadísticas:', error);
+        Sentry.captureException(error, {
+            tags: { action: "cleanExpiredOrderSessions" },
+            extra: {},
+        });
         throw error;
     }
 };

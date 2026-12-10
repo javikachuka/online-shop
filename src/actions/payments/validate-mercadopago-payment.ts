@@ -2,6 +2,7 @@
 
 import {prisma} from "@/lib/prisma";
 import { MercadoPagoConfig, Payment } from "mercadopago";
+import * as Sentry from "@sentry/nextjs";
 
 const mercadopago = new MercadoPagoConfig({
     accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
@@ -228,6 +229,10 @@ export const validateMercadoPagoPayment = async (paymentId: string): Promise<Pay
 
     } catch (error) {
         console.error('Error validating Mercado Pago payment:', error);
+        Sentry.captureException(error, {
+            tags: { action: "validateMercadoPagoPayment" },
+            extra: { paymentId },
+        });
         return {
             ok: false,
             error: 'Error interno al validar el pago'

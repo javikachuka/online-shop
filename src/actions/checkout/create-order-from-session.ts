@@ -1,6 +1,7 @@
 'use server'
 
 import {prisma} from '@/lib/prisma';
+import * as Sentry from "@sentry/nextjs";
 
 interface CreateOrderFromSessionResult {
     ok: boolean;
@@ -167,6 +168,10 @@ export const createOrderFromSession = async (
 
     } catch (error: any) {
         console.error('❌ Error creando orden desde sesión:', error);
+        Sentry.captureException(error, {
+            tags: { action: "createOrderFromSession" },
+            extra: { sessionToken, paymentId },
+        });
         return {
             ok: false,
             error: error.message || 'Error interno al crear la orden'

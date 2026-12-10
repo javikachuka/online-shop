@@ -12,6 +12,7 @@ import {
     type ReserveStockItem 
 } from "../stock/stock-reservation";
 import { ensureStockCleanup } from "../stock/stock-cleanup";
+import * as Sentry from "@sentry/nextjs";
 
 interface OrderResult {
     ok: boolean;
@@ -76,6 +77,10 @@ export const reserveStockForCheckout = async (
 
     } catch (error) {
         console.error('Error reserving stock for checkout:', error);
+        Sentry.captureException(error, {
+            tags: { action: "reserveStockForCheckout" },
+            extra: { userId: undefined },
+        });
         return {
             ok: false,
             error: 'Failed to reserve stock'
@@ -193,6 +198,10 @@ export const processOrderWithReservedStock = async (
 
         } catch (orderError) {
             console.error('Error creating order - releasing reservation:', orderError);
+            Sentry.captureException(orderError, {
+                tags: { action: "processOrderWithReservedStock.createOrder" },
+                extra: { paymentId, reservationId },
+            });
             await releaseStockReservation(reservationId);
             return {
                 ok: false,
@@ -203,6 +212,10 @@ export const processOrderWithReservedStock = async (
     } catch (error) {
         console.error('Error processing order with reserved stock:', error);
         await releaseStockReservation(reservationId);
+        Sentry.captureException(error, {
+            tags: { action: "processOrderWithReservedStock" },
+            extra: { paymentId, reservationId },
+        });
         return {
             ok: false,
             error: 'Internal error processing order'
@@ -372,6 +385,10 @@ export const createOrderWithReservedStock = async (
 
     } catch (error) {
         console.error('Error creating order with reserved stock:', error);
+        Sentry.captureException(error, {
+            tags: { action: "createOrderWithReservedStock" },
+            extra: { userId, reservationId },
+        });
         throw error;
     }
 };
@@ -399,6 +416,10 @@ export const cancelStockReservation = async (
 
     } catch (error) {
         console.error('Error canceling stock reservation:', error);
+        Sentry.captureException(error, {
+            tags: { action: "cancelStockReservation" },
+            extra: { reservationId },
+        });
         return {
             ok: false,
             error: 'Failed to cancel reservation'

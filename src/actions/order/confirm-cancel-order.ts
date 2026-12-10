@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { sendOrderPaymentConfirmationEmail } from "@/lib/order-email";
 import { applyStockChange } from "@/lib/stock-movements";
 import { StockMovementType } from "@prisma/client";
+import * as Sentry from "@sentry/nextjs";
 
 export async function confirmOrCancelOrder(orderId: string, action: 'confirm' | 'cancel') {
     const session = await auth();
@@ -101,6 +102,10 @@ export async function confirmOrCancelOrder(orderId: string, action: 'confirm' | 
         }
     } catch (error) {
         console.error('❌ Error en confirmOrCancelOrder:', error);
+        Sentry.captureException(error, {
+            tags: { action: "confirmOrCancelOrder" },
+            extra: { orderId, action },
+        });
         return { ok: false, error: 'Error al actualizar la orden' };
     }
 }

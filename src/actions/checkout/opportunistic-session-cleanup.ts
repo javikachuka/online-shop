@@ -1,6 +1,7 @@
 'use server'
 
 import { cleanExpiredOrderSessions } from './clean-expired-sessions';
+import * as Sentry from "@sentry/nextjs";
 
 let lastRunAt = 0;
 
@@ -56,6 +57,10 @@ export const runOpportunisticSessionCleanup = async (context: string) => {
     } catch (error) {
         // No bloqueamos checkout por un cleanup fallido.
         console.error('[Opportunistic Session Cleanup] Failed', { context, error });
+        Sentry.captureException(error, {
+            tags: { action: "runOpportunisticSessionCleanup" },
+            extra: { context },
+        });
         return {
             ok: false,
             skipped: false,

@@ -7,6 +7,7 @@ import { getCloudinary } from "@/lib/cloudinary";
 import { Prisma, StockMovementType } from "@prisma/client";
 import { generateSlug } from "@/utils/slug";
 import { buildAvailableProductSlug } from "@/lib/product-slug";
+import * as Sentry from "@sentry/nextjs";
 
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
@@ -528,6 +529,10 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
 
     } catch (error) {
         console.error(error);
+        Sentry.captureException(error, {
+            tags: { action: "saveOrUpdateProduct" },
+            extra: { productId: id, slug, requestedSlug },
+        });
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
             // meta.target puede venir como array o como nombre del índice
             // (p. ej. "Product_slug_key"); solo el slug se resuelve con un mensaje claro.

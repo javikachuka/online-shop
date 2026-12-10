@@ -3,6 +3,7 @@
 import {prisma} from "@/lib/prisma";
 import { auth } from "@/auth.config";
 import { revalidatePath } from "next/cache";
+import * as Sentry from "@sentry/nextjs";
 
 export async function markOrderAsDelivered(orderId: string) {
     const session = await auth();
@@ -67,6 +68,10 @@ export async function markOrderAsDelivered(orderId: string) {
 
     } catch (error) {
         console.error('Error marking order as delivered:', error);
+        Sentry.captureException(error, {
+            tags: { action: "markOrderAsDelivered" },
+            extra: { orderId },
+        });
         return { ok: false, error: 'Error interno del servidor' };
     }
 }
