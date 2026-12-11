@@ -1,8 +1,12 @@
-export const revalidate = 60; //60 seg
+﻿export const revalidate = 60; //60 seg
 
 import type { Metadata } from 'next';
-import { getPaginatedProductsWithImages } from "@/actions";
-import { Pagination, ProductGrid, Title } from "@/components";
+import { getMenuLinks, getPaginatedProductsWithImages } from "@/actions";
+import { getFeaturedAttributeValues } from "@/actions/catalog/get-featured-attribute-values";
+import { Pagination, ProductGrid } from "@/components";
+import { CategoryQuickLinks } from "@/components/home/CategoryQuickLinks";
+import { ShopByAttribute } from "@/components/home/ShopByAttribute";
+import { storefront } from "@/config/storefront";
 
 export const metadata: Metadata = {
   title: 'Accesorios para celular — Fundas, Cargadores y más',
@@ -26,12 +30,26 @@ interface Props {
   }>
 }
 
-
 export default async function ShopPage({searchParams} : Props) {
   const resolvedSearchParams = await searchParams;
   const page = resolvedSearchParams.page ? parseInt(resolvedSearchParams.page) : 1
 
-  const {products, totalPages} = await getPaginatedProductsWithImages({page}) 
+  const [productsResult, featuredAttribute, menuLinks] = await Promise.all([
+    getPaginatedProductsWithImages({ page }),
+    storefront.home.shopByAttribute.attributeNames
+      ? getFeaturedAttributeValues(
+          storefront.home.shopByAttribute.attributeNames,
+          storefront.home.shopByAttribute.limit,
+          storefront.home.shopByAttribute.sortBy
+        )
+      : Promise.resolve({ ok: true, attribute: null, values: [] }),
+    storefront.home.categories.enabled
+      ? getMenuLinks()
+      : Promise.resolve({ ok: true, data: [] as any[] }),
+  ]);
+
+  const { products, totalPages } = productsResult;
+  const categories = (menuLinks.ok ? menuLinks.data : []) as any[];
 
   const hasProducts = products.length > 0;
   const emptyStateTitle = page > 1
@@ -41,17 +59,47 @@ export default async function ShopPage({searchParams} : Props) {
     ? 'Probá con otra búsqueda o volvé a intentarlo más tarde.'
     : 'Estamos preparando novedades para vos. Volvé pronto para ver nuestro catálogo.';
 
+  const showShopByAttribute = storefront.home.shopByAttribute.attributeNames && featuredAttribute.values.length > 0;
+  const showCategories = storefront.home.categories.enabled && categories.length > 0;
+  const showQuickLinks = showShopByAttribute || showCategories;
+
   return (
     <>
-      <Title 
-        title="Accesorios para celular"
-        subtitle="Fundas, cargadores, auriculares y más"
-        className="mb-2"
-      />
+      <header className="max-md:px-4 mt-3 mb-4">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 leading-tight">
+          Accesorios para celular
+        </h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Fundas, cargadores, auriculares y más
+        </p>
+      </header>
+
+      {showQuickLinks && (
+        <section className="max-md:px-4 mb-5 flex flex-col gap-2">
+          {showShopByAttribute && (
+            <ShopByAttribute
+              data={featuredAttribute}
+              titleOverride={storefront.home.shopByAttribute.title}
+            />
+          )}
+
+          {showCategories && (
+            <CategoryQuickLinks
+              categories={categories}
+              title={storefront.home.categories.title}
+              limit={storefront.home.categories.limit}
+            />
+          )}
+        </section>
+      )}
+
+      <section className="max-md:px-4 mb-3">
+        <h2 className="text-base font-semibold text-gray-900">{storefront.home.newArrivals.title}</h2>
+      </section>
 
       {hasProducts ? (
         <>
-          <ProductGrid 
+          <ProductGrid
             products={products}
           />
 
