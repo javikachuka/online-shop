@@ -10,6 +10,7 @@ Next.js 15 App Router e-commerce (React 18, Prisma 5 / Postgres, NextAuth v5 bet
 
 ## Comandos exactos
 - `npm run dev` · `npm run build` · `npm start` · `npm run lint` (= `next lint`).
+- `npm run og:generate` regenera `public/imgs/og-default.png` (1200x630, fondo blanco) desde `scripts/generate-og-image.mjs`; el texto se edita en `BRAND`/`TAGLINE` de ese script y el PNG se commitea.
 - `npm run build` = `npm run prisma:deploy` (`npx prisma migrate deploy && prisma generate`) + `next build`; `build:staging` además ejecuta seed.
 - No hay script de test ni de typecheck. Verificar tipos con `npx tsc --noEmit --pretty false --skipLibCheck`.
 
