@@ -14,6 +14,11 @@ export interface Company {
   email?: string | null;
   phone?: string | null;
   website?: string | null;
+
+  // Redes sociales
+  instagramUrl?: string | null;
+  tiktokUrl?: string | null;
+  xUrl?: string | null;
   
   // Branding
   logo?: string | null;
@@ -64,6 +69,11 @@ export interface CreateCompanyInput {
   email?: string;
   phone?: string;
   website?: string;
+
+  // Redes sociales
+  instagramUrl?: string;
+  tiktokUrl?: string;
+  xUrl?: string;
   
   // Branding
   logo?: string;

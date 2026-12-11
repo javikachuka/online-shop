@@ -23,7 +23,7 @@ export default async function ShopLayout({
         <div className="px-0 md:px-10">
           {children}
         </div>
-        <Footer />
+        <Footer company={companyInfo.company} />
         {/* WhatsApp Float Button - aparece en todas las páginas */}
         <WhatsAppFloat
           phoneNumber={companyInfo.company?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "1234567890"}

@@ -285,7 +285,10 @@ export const getCompanyNameLogo = async () => {
       select: {
         name: true,
         logo: true,
-        phone: true
+        phone: true,
+        instagramUrl: true,
+        tiktokUrl: true,
+        xUrl: true
       }
     });
 

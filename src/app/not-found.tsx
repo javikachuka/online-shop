@@ -14,7 +14,7 @@ export default async function GlobalNotFoundPage() {
         <PageNotFound />
       </div>
 
-      <Footer />
+      <Footer company={companyInfo.company} />
 
       <WhatsAppFloat
         phoneNumber={companyInfo.company?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "1234567890"}
