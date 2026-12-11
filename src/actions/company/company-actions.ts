@@ -2,7 +2,7 @@
 
 import {prisma} from '@/lib/prisma';
 import { Company, CreateCompanyInput, UpdateCompanyInput } from '@/interfaces';
-import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
+import { revalidatePath, revalidateTag, unstable_noStore as noStore } from 'next/cache';
 
 const findPreferredCompany = async (): Promise<Company | null> => {
   return prisma.company.findFirst({
@@ -107,6 +107,7 @@ export const createCompany = async (data: CreateCompanyInput) => {
 
     revalidatePath('/admin/company');
     revalidatePath('/');
+    revalidateTag('company-currency');
     
     return {
       ok: true,
@@ -158,6 +159,7 @@ export const updateCompany = async (data: UpdateCompanyInput) => {
     revalidatePath('/cart');
     revalidatePath('/checkout');
     revalidatePath('/profile');
+    revalidateTag('company-currency');
     
     return {
       ok: true,
@@ -228,6 +230,7 @@ export const deleteCompany = async (id: string) => {
     }
 
     revalidatePath('/admin/company');
+    revalidateTag('company-currency');
     
     return {
       ok: true,
@@ -257,6 +260,7 @@ export const setDefaultCompany = async (id: string) => {
     });
 
     revalidatePath('/admin/company');
+    revalidateTag('company-currency');
     
     return {
       ok: true,

@@ -48,3 +48,6 @@ export * from './ui/whatsapp-float/WhatsAppFloat';
 export * from './analytics/GoogleAnalytics';
 export * from './analytics/PageViewTracker';
 export * from './analytics/OrderPurchaseTracker';
+
+// SEO
+export * from './seo/JsonLd';
