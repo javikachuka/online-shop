@@ -7,6 +7,11 @@ import { Metadata, ResolvingMetadata } from "next";
 import { ProductVariant } from "@/interfaces";
 import { DEFAULT_OG_IMAGE } from "@/config/og";
 import { resolveProductImageSrc } from "@/utils/product-image-utils";
+import { SITE_URL } from "@/config/site";
+import { getPublicCompanyCurrency } from "@/lib/company-cache";
+import { getCategoryBreadcrumb } from "@/lib/category-breadcrumb";
+import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 interface Props {
   params: Promise<{
@@ -85,7 +90,23 @@ export default async function ProductPage({params} : Props) {
   
   const filters = getAvailableFilters(product.variants || []);  
 
+  const [currency, categoryBreadcrumb] = await Promise.all([
+    getPublicCompanyCurrency(),
+    getCategoryBreadcrumb(product.categories?.[0]?.categoryId),
+  ]);
+
+  const productJsonLd = buildProductJsonLd(product, currency);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Inicio", url: `${SITE_URL}/` },
+    ...categoryBreadcrumb,
+    { name: product.title, url: `${SITE_URL}/product/${product.slug}` },
+  ]);
+
   return (
-    <ProductDetailContent product={product} filters={filters} />
+    <>
+      {productJsonLd && <JsonLd data={productJsonLd} />}
+      <JsonLd data={breadcrumbJsonLd} />
+      <ProductDetailContent product={product} filters={filters} />
+    </>
   );
 }
