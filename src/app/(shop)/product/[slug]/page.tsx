@@ -5,6 +5,13 @@ import { getPublicProductBySlug } from "@/lib/product-cache";
 import { notFound } from "next/navigation";
 import { Metadata, ResolvingMetadata } from "next";
 import { ProductVariant } from "@/interfaces";
+import { DEFAULT_OG_IMAGE } from "@/config/og";
+import { resolveProductImageSrc } from "@/utils/product-image-utils";
+import { SITE_URL } from "@/config/site";
+import { getPublicCompanyCurrency } from "@/lib/company-cache";
+import { getCategoryBreadcrumb } from "@/lib/category-breadcrumb";
+import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/structured-data";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 interface Props {
   params: Promise<{
@@ -37,7 +44,9 @@ export async function generateMetadata(
     openGraph: {
       title: product?.title || 'Producto no encontrado',
       description: product?.description || ' ',
-      images: [`/products/${product?.ProductImage[0]?.url}`],
+      // Misma regla que ProductImage: Cloudinary (http) tal cual, relativa bajo /products/.
+      // Sin imagen propia cae a la default del sitio para no compartir una URL rota.
+      images: [resolveProductImageSrc(product?.ProductImage?.[0]?.url, DEFAULT_OG_IMAGE.url)],
     },
     // La variante seleccionada se refleja solo como query params al compartir; para indexación
     // siempre debe consolidarse en la URL base del producto, sin params.
@@ -81,7 +90,23 @@ export default async function ProductPage({params} : Props) {
   
   const filters = getAvailableFilters(product.variants || []);  
 
+  const [currency, categoryBreadcrumb] = await Promise.all([
+    getPublicCompanyCurrency(),
+    getCategoryBreadcrumb(product.categories?.[0]?.categoryId),
+  ]);
+
+  const productJsonLd = buildProductJsonLd(product, currency);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Inicio", url: `${SITE_URL}/` },
+    ...categoryBreadcrumb,
+    { name: product.title, url: `${SITE_URL}/product/${product.slug}` },
+  ]);
+
   return (
-    <ProductDetailContent product={product} filters={filters} />
+    <>
+      {productJsonLd && <JsonLd data={productJsonLd} />}
+      <JsonLd data={breadcrumbJsonLd} />
+      <ProductDetailContent product={product} filters={filters} />
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { inter } from "@/config/fonts";
 import { SITE_INDEXABLE, SITE_URL } from "@/config/site";
+import { DEFAULT_OG_IMAGE } from "@/config/og";
 
 import "./globals.css";
 import { Providers, GoogleAnalytics } from "@/components";
@@ -19,6 +20,10 @@ export const metadata: Metadata = {
     siteName: 'iOS Pro',
     locale: 'es_AR',
     type: 'website',
+    images: [DEFAULT_OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
   },
   // Staging, local y previews no se indexan; producción sí (ver src/config/site.ts).
   robots: SITE_INDEXABLE

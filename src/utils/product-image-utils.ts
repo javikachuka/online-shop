@@ -1,3 +1,18 @@
+const NO_IMAGE_FALLBACK = '/imgs/no-image.jpg';
+
+// Regla única para resolver la ruta de una imagen de producto, compartida por la UI
+// y los metadatos (OG/Twitter). Las URLs absolutas (Cloudinary) se usan tal cual;
+// las relativas viven bajo /products/.
+export const resolveProductImageSrc = (
+    src?: string | null,
+    fallback: string = NO_IMAGE_FALLBACK
+) =>
+    (src && typeof src === 'string')
+        ? src.startsWith('http') || src.startsWith('blob')
+            ? src
+            : `/products/${src}`
+        : fallback;
+
 type VariantAttributeValue = {
     attributeId: string;
     value?: { value: string } | null;

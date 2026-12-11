@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { resolveProductImageSrc } from "@/utils/product-image-utils";
 
 interface Props {
     src?: string;
@@ -26,11 +27,7 @@ export const ProductImage = ({
     onMouseLeave
 }: Props) => {
     
-    const finalSrc = (src && typeof src === 'string')
-        ? src.startsWith('http') || src.startsWith('blob')
-            ? src 
-            : `/products/${src}`
-        : '/imgs/no-image.jpg';
+    const finalSrc = resolveProductImageSrc(src);
 
     if (fill) {
         return (

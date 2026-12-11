@@ -6,6 +6,11 @@ import { Pagination, ProductGrid, Title } from '@/components';
 import { notFound } from 'next/navigation';
 import { Metadata, ResolvingMetadata } from "next";
 import { getProductsByCategoryId } from '@/actions/category/getProductsByCategoryId';
+import { DEFAULT_OG_IMAGE } from '@/config/og';
+import { SITE_URL } from '@/config/site';
+import { getCategoryBreadcrumb } from '@/lib/category-breadcrumb';
+import { buildBreadcrumbJsonLd } from '@/lib/structured-data';
+import { JsonLd } from '@/components/seo/JsonLd';
 
 interface Props {
   params: Promise<{
@@ -29,9 +34,15 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   // Obtiene los productos paginados de la categoría usando el id
   const { products, currentPage, totalPages } = await getProductsByCategoryId({ id: category.id, page });
 
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Inicio', url: `${SITE_URL}/` },
+    ...(await getCategoryBreadcrumb(category.id)),
+  ]);
+
   
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd} />
       <Title
         title={category.name}
         subtitle={category.description || ''}
@@ -70,8 +81,8 @@ export async function generateMetadata(
     openGraph: {
       title: category.name,
       description: category.description || `Productos de la categoría ${category.name}`,
-      // Puedes agregar una imagen por defecto o de la categoría si la tienes
-      // images: ["/imgs/categorias/default.jpg"]
+      // Las páginas de categoría no tienen imagen propia: usan la default del sitio.
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }
