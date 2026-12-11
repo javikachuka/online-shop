@@ -11,6 +11,7 @@ import {
   IoColorPaletteOutline, 
   IoCardOutline,
   IoCarOutline,
+  IoShareSocialOutline,
   IoSettingsOutline,
   IoSaveOutline,
   IoCheckmarkCircleOutline,
@@ -43,6 +44,11 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
     email: company?.email || '',
     phone: company?.phone || '',
     website: company?.website || '',
+
+    // Redes sociales
+    instagramUrl: company?.instagramUrl || '',
+    tiktokUrl: company?.tiktokUrl || '',
+    xUrl: company?.xUrl || '',
     
     // Branding
     logo: company?.logo || '',
@@ -333,6 +339,58 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
                 onChange={(e) => handleInputChange('website', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="https://..."
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Redes sociales */}
+        <div className="bg-gray-50 p-6 rounded-lg">
+          <div className="flex items-center gap-2 mb-4">
+            <IoShareSocialOutline className="w-5 h-5 text-blue-600" />
+            <h3 className="text-lg font-semibold text-gray-900">Redes sociales</h3>
+          </div>
+          <p className="text-sm text-gray-500 mb-4">
+            Agregá los enlaces a tus redes. Solo se mostrarán en la tienda las que tengan una URL.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Instagram
+              </label>
+              <input
+                type="url"
+                value={formData.instagramUrl}
+                onChange={(e) => handleInputChange('instagramUrl', e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="https://www.instagram.com/tu_cuenta"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                TikTok
+              </label>
+              <input
+                type="url"
+                value={formData.tiktokUrl}
+                onChange={(e) => handleInputChange('tiktokUrl', e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="https://www.tiktok.com/@tu_cuenta"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                X (Twitter)
+              </label>
+              <input
+                type="url"
+                value={formData.xUrl}
+                onChange={(e) => handleInputChange('xUrl', e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="https://x.com/tu_cuenta"
               />
             </div>
           </div>
