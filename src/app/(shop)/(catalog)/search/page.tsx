@@ -1,5 +1,6 @@
 import { searchProducts, SearchFilters } from '@/actions';
 import { SearchPage } from './ui/SearchPage';
+import { Metadata } from 'next';
 
 interface Props {
   searchParams: Promise<{
@@ -12,6 +13,8 @@ interface Props {
     [key: string]: string | undefined;
   }>;
 }
+
+export const metadata: Metadata = { robots: { index: false, follow: true } }
 
 export default async function Search({ searchParams }: Props) {
   const resolvedSearchParams = await searchParams;
