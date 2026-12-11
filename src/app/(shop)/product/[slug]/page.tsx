@@ -5,6 +5,8 @@ import { getPublicProductBySlug } from "@/lib/product-cache";
 import { notFound } from "next/navigation";
 import { Metadata, ResolvingMetadata } from "next";
 import { ProductVariant } from "@/interfaces";
+import { DEFAULT_OG_IMAGE } from "@/config/og";
+import { resolveProductImageSrc } from "@/utils/product-image-utils";
 
 interface Props {
   params: Promise<{
@@ -37,7 +39,9 @@ export async function generateMetadata(
     openGraph: {
       title: product?.title || 'Producto no encontrado',
       description: product?.description || ' ',
-      images: [`/products/${product?.ProductImage[0]?.url}`],
+      // Misma regla que ProductImage: Cloudinary (http) tal cual, relativa bajo /products/.
+      // Sin imagen propia cae a la default del sitio para no compartir una URL rota.
+      images: [resolveProductImageSrc(product?.ProductImage?.[0]?.url, DEFAULT_OG_IMAGE.url)],
     },
     // La variante seleccionada se refleja solo como query params al compartir; para indexación
     // siempre debe consolidarse en la URL base del producto, sin params.

@@ -6,6 +6,7 @@ import { Pagination, ProductGrid, Title } from '@/components';
 import { notFound } from 'next/navigation';
 import { Metadata, ResolvingMetadata } from "next";
 import { getProductsByCategoryId } from '@/actions/category/getProductsByCategoryId';
+import { DEFAULT_OG_IMAGE } from '@/config/og';
 
 interface Props {
   params: Promise<{
@@ -70,8 +71,8 @@ export async function generateMetadata(
     openGraph: {
       title: category.name,
       description: category.description || `Productos de la categoría ${category.name}`,
-      // Puedes agregar una imagen por defecto o de la categoría si la tienes
-      // images: ["/imgs/categorias/default.jpg"]
+      // Las páginas de categoría no tienen imagen propia: usan la default del sitio.
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }

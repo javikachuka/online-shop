@@ -7,6 +7,7 @@ import { Pagination, ProductGrid } from "@/components";
 import { CategoryQuickLinks } from "@/components/home/CategoryQuickLinks";
 import { ShopByAttribute } from "@/components/home/ShopByAttribute";
 import { storefront } from "@/config/storefront";
+import { DEFAULT_OG_IMAGE } from "@/config/og";
 
 export const metadata: Metadata = {
   title: 'Accesorios para celular — Fundas, Cargadores y más',
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
       'Fundas, cargadores, auriculares y protectores de pantalla para iPhone y Samsung. Envíos a todo el país.',
     url: '/',
     type: 'website',
+    images: [DEFAULT_OG_IMAGE],
   },
   alternates: {
     canonical: '/',
