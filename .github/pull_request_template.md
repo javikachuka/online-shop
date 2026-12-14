@@ -1,5 +1,6 @@
 ## Qué cambia
 
+<!-- Obligatorio: reemplazar por el número de la tarjeta, p. ej. Closes #12. Cierra el issue al mergear. -->
 Closes #
 
 ## Cómo probarlo
