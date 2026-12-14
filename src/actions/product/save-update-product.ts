@@ -7,6 +7,7 @@ import { getCloudinary } from "@/lib/cloudinary";
 import { Prisma, StockMovementType } from "@prisma/client";
 import { generateSlug } from "@/utils/slug";
 import { buildAvailableProductSlug } from "@/lib/product-slug";
+import { revalidateCatalogPublicPaths } from "@/lib/catalog-revalidation";
 import * as Sentry from "@sentry/nextjs";
 
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
@@ -113,6 +114,19 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
             slug = resolvedSlug.slug;
             slugConflict = resolvedSlug.conflict;
         }
+
+        // Estado previo: si cambia el slug o las categorías, hay que revalidar
+        // también las rutas viejas (si no, quedan congeladas hasta el revalidate).
+        const previousProduct = id
+            ? await prisma.product.findUnique({
+                where: { id },
+                select: {
+                    slug: true,
+                    categories: { select: { categoryId: true } },
+                },
+            })
+            : null;
+        const previousCategoryIds = previousProduct?.categories.map((c) => c.categoryId) ?? [];
 
         const product = await prisma.$transaction(async (tx) => {
             let currentProduct;
@@ -517,9 +531,13 @@ export const saveOrUpdateProduct = async (formData: FormData) => {
         });
 
         revalidatePath(`/admin/products`);
-        revalidatePath(`/product/${slug}`);
         revalidatePath(`/admin/product/${slug}`);
         revalidateTag('sitemap');
+
+        await revalidateCatalogPublicPaths({
+            productSlugs: [previousProduct?.slug, slug],
+            categoryIds: [...previousCategoryIds, ...categories],
+        });
 
         return {
             ok: true,

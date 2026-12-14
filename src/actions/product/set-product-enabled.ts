@@ -3,6 +3,7 @@
 import { auth } from '@/auth.config';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidateCatalogPublicPaths } from '@/lib/catalog-revalidation';
 
 export const setProductEnabled = async (productId: string, isEnabled: boolean) => {
   const session = await auth();
@@ -32,13 +33,21 @@ export const setProductEnabled = async (productId: string, isEnabled: boolean) =
     const product = await prisma.product.update({
       where: { id: productId },
       data: { isEnabled },
-      select: { id: true, isEnabled: true, slug: true },
+      select: {
+        id: true,
+        isEnabled: true,
+        slug: true,
+        categories: { select: { categoryId: true } },
+      },
     });
 
     revalidatePath('/admin/products');
-    revalidatePath('/');
-    revalidatePath(`/product/${product.slug}`);
     revalidateTag('sitemap');
+
+    await revalidateCatalogPublicPaths({
+      productSlugs: [product.slug],
+      categoryIds: product.categories.map((category) => category.categoryId),
+    });
 
     return {
       ok: true as const,
