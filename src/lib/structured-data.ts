@@ -1,6 +1,7 @@
 import { DEFAULT_OG_IMAGE } from "@/config/og";
-import { SITE_URL } from "@/config/site";
+import { ORGANIZATION_ID, SITE_URL } from "@/config/site";
 import { Product, ProductVariant } from "@/interfaces";
+import { PublicCompanyBrand } from "@/lib/company-cache";
 import { resolveProductImageSrc } from "@/utils/product-image-utils";
 
 const SCHEMA_AVAILABILITY_IN_STOCK = "https://schema.org/InStock";
@@ -99,6 +100,8 @@ export const buildProductJsonLd = (
             "@type": "Brand",
             name: "iOS Pro",
         },
+        // Misma entidad que el Organization del root layout (issue #10).
+        publisher: { "@id": ORGANIZATION_ID },
         offers,
     };
 };
@@ -114,4 +117,61 @@ export const buildBreadcrumbJsonLd = (
         name: item.name,
         item: item.url,
     })),
+});
+
+const isValidProfileUrl = (value?: string | null): value is string =>
+    Boolean(value && /^https?:\/\//i.test(value));
+
+const buildWhatsAppUrl = (phone?: string | null): string | null => {
+    const digits = phone?.replace(/\D/g, "") ?? "";
+    const envDigits = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
+    const target = digits || envDigits;
+    return target ? `https://wa.me/${target}` : null;
+};
+
+/**
+ * Entidad de marca estable: el `@id` no depende del dominio del build para que
+ * Product/WebSite sigan apuntando a la misma Organization si cambia el URL.
+ * `sameAs` solo incluye perfiles reales configurados en la empresa o el env.
+ */
+export const buildOrganizationJsonLd = (company: PublicCompanyBrand): JsonLd => {
+    const sameAs = [
+        company.instagramUrl,
+        company.tiktokUrl,
+        company.xUrl,
+        buildWhatsAppUrl(company.phone),
+    ].filter(isValidProfileUrl);
+
+    const logoUrl = toAbsoluteUrl(
+        resolveProductImageSrc(company.logo, DEFAULT_OG_IMAGE.url)
+    );
+
+    const contactPoint: JsonLd = {
+        "@type": "ContactPoint",
+        contactType: "customer service",
+        availableLanguage: "Spanish",
+        ...(company.phone ? { telephone: company.phone } : {}),
+        ...(company.email ? { email: company.email } : {}),
+    };
+
+    return {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": ORGANIZATION_ID,
+        name: company.name || "iOS Pro",
+        url: SITE_URL,
+        logo: logoUrl,
+        sameAs,
+        contactPoint,
+    };
+};
+
+export const buildWebSiteJsonLd = (company: PublicCompanyBrand): JsonLd => ({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${SITE_URL}/#website`,
+    url: SITE_URL,
+    name: company.name || "iOS Pro",
+    publisher: { "@id": ORGANIZATION_ID },
+    inLanguage: "es-AR",
 });
