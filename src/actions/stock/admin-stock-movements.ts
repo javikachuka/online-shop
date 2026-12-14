@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { applyStockChange } from '@/lib/stock-movements';
 import { StockMovementType } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
+import { revalidateCatalogPublicPaths } from '@/lib/catalog-revalidation';
 
 export const getPaginatedStockVariants = async (
   page: number = 1,
@@ -173,6 +174,25 @@ export const createAdminStockMovement = async (input: CreateStockMovementInput) 
 
     revalidatePath('/admin/stock');
     revalidatePath('/admin/products');
+
+    // La disponibilidad pública (producto, categorías, home y búsqueda) también
+    // cambia con el stock: sin esto se muestra hasta 7 días el valor viejo.
+    const product = await prisma.productVariant.findUnique({
+      where: { id: variantId },
+      select: {
+        product: {
+          select: {
+            slug: true,
+            categories: { select: { categoryId: true } },
+          },
+        },
+      },
+    });
+
+    await revalidateCatalogPublicPaths({
+      productSlugs: [product?.product.slug],
+      categoryIds: product?.product.categories.map((category) => category.categoryId) ?? [],
+    });
 
     return {
       ok: true,
