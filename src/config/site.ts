@@ -10,6 +10,10 @@ const rawBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://iospro.com.ar";
 // Sin barra final: se usa para armar canónicas y JSON-LD con plantillas.
 export const SITE_URL = rawBaseUrl.replace(/\/+$/, "");
 
+// @id estable de la marca: no se deriva de SITE_URL para que un cambio de
+// dominio (p. ej. shop.iospro.com.ar) no parta la entidad en dos.
+export const ORGANIZATION_ID = "https://iospro.com.ar/#organization";
+
 function hostnameOf(url: string): string {
     try {
         return new URL(url).hostname.toLowerCase();

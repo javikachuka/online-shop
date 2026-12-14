@@ -4,7 +4,12 @@ import { SITE_INDEXABLE, SITE_URL } from "@/config/site";
 import { DEFAULT_OG_IMAGE } from "@/config/og";
 
 import "./globals.css";
-import { Providers, GoogleAnalytics } from "@/components";
+import { JsonLd, Providers, GoogleAnalytics } from "@/components";
+import { getPublicCompanyBrand } from "@/lib/company-cache";
+import {
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+} from "@/lib/structured-data";
 
 
 
@@ -31,14 +36,18 @@ export const metadata: Metadata = {
     : { index: false, follow: false },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const company = await getPublicCompanyBrand();
+
   return (
     <html lang="es-AR">
       <body className={inter.className}>
+        <JsonLd data={buildOrganizationJsonLd(company)} />
+        <JsonLd data={buildWebSiteJsonLd(company)} />
         {/* Google Analytics 4 */}
         <GoogleAnalytics 
           measurementId={process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || ''} 
