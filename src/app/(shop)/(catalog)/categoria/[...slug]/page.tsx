@@ -21,11 +21,26 @@ interface Props {
   }>;
 }
 
+/**
+ * Normaliza el número de página de la query string. Valores inválidos o < 1
+ * caen a la página 1, que es la canonica sin query.
+ */
+const normalizePage = (value?: string): number => {
+  const page = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(page) && page > 1 ? page : 1;
+};
+
+const buildCategoryCanonical = (slugArray: string[], page: number): string => {
+  const base = `/categoria/${slugArray.join('/')}`;
+  // La pagina 1 (y ?page=1) canonica a la URL limpia; las demas se autorreferencian.
+  return page > 1 ? `${base}?page=${page}` : base;
+};
+
 export default async function CategoryPage({ params, searchParams }: Props) {
   const resolvedParams = await params;
   const resolvedSearchParams = await searchParams;
   const slugArray = resolvedParams.slug || [];
-  const page = resolvedSearchParams.page ? parseInt(resolvedSearchParams.page) : 1;
+  const page = normalizePage(resolvedSearchParams.page);
 
   // Busca la categoría actual por la ruta completa
   const category = await getCategoryBySlugPath(slugArray);
@@ -61,10 +76,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 }
 
 export async function generateMetadata(
-  { params }: Props,
+  { params, searchParams }: Props,
   parent: ResolvingMetadata
 ): Promise<Metadata> {
   const resolvedParams = await params;
+  const resolvedSearchParams = await searchParams;
   const slugArray = resolvedParams.slug || [];
   const category = await getCategoryBySlugPath(slugArray);
 
@@ -75,9 +91,14 @@ export async function generateMetadata(
     };
   }
 
+  const page = normalizePage(resolvedSearchParams.page);
+
   return {
     title: category.name,
     description: category.description || `Productos de la categoría ${category.name}`,
+    alternates: {
+      canonical: buildCategoryCanonical(slugArray, page),
+    },
     openGraph: {
       title: category.name,
       description: category.description || `Productos de la categoría ${category.name}`,

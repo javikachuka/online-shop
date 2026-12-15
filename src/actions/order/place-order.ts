@@ -134,15 +134,17 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
             if (!defaultCompany) {
                 throw new Error('No se encontró una empresa configurada');
             }
-            //1. actualizar el stock de productos
-            const updateStockPromises = products.map(async (product) => {
+            // 1. Validar stock disponible considerando reservas activas (ej: alguien en checkout MP).
+            // El descuento se aplica recién cuando existe la orden, para que cada
+            // StockMovement quede vinculado con su orderId (issue #23).
+            const quantitiesByVariant = new Map<string, number>();
+            for (const product of products) {
                 const productQuantity = productIds.filter(p => p.variantId === product.id)
                     .reduce((total, p) => total + p.quantity, 0);
-                if(productQuantity === 0) {
+                if (productQuantity === 0) {
                     throw new Error(`No se pudo procesar la cantidad solicitada para "${product.product.title}".`);
                 }
 
-                // Validar stock disponible considerando reservas activas (ej: alguien en checkout MP)
                 const activeReservations = await tx.stockReservation.aggregate({
                     where: {
                         variantId: product.id,
@@ -161,28 +163,10 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                     );
                 }
 
-                return applyStockChange({
-                    tx,
-                    variantId: product.id,
-                    type: StockMovementType.SALE,
-                    quantityDelta: -productQuantity,
-                    reason: 'Order creation with immediate stock deduction',
-                    actorUserId: userId,
-                });
-            });
-            
-            const updatedProducts = await Promise.all(updateStockPromises);
-    
-            // Verificación de seguridad post-decremento (guarda ante race conditions)
-            updatedProducts.forEach(product => {
-                if(product.stock < 0){
-                    const productInfo = products.find(p => p.id === product.id);
-                    const productTitle = productInfo?.product.title ?? 'el producto seleccionado';
-                    throw new Error(`Stock insuficiente para ${productTitle}. Por favor, revisa tu carrito e inténtalo nuevamente.`)
-                }
-            });
-    
-            //2. crear orden
+                quantitiesByVariant.set(product.id, productQuantity);
+            }
+
+            // 2. crear orden
             // Prepara los datos de los items con descuento por variante
             const orderItemsData = productIds.map(p => {
                 const product = products.find(product => product.id === p.variantId);
@@ -277,9 +261,32 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
                     phone: address.phone
                 }
             })
-    
-    
-    
+
+            // 4. Descontar stock ya con la orden persistida: los movimientos
+            // quedan trazables con orderId, dentro de la misma transacción.
+            const updateStockPromises = products.map((product) =>
+                applyStockChange({
+                    tx,
+                    variantId: product.id,
+                    type: StockMovementType.SALE,
+                    quantityDelta: -quantitiesByVariant.get(product.id)!,
+                    reason: 'Order creation with immediate stock deduction',
+                    orderId: order.id,
+                    actorUserId: userId,
+                })
+            );
+
+            const updatedProducts = await Promise.all(updateStockPromises);
+
+            // Verificación de seguridad post-decremento (guarda ante race conditions)
+            updatedProducts.forEach(product => {
+                if (product.stock < 0) {
+                    const productInfo = products.find(p => p.id === product.id);
+                    const productTitle = productInfo?.product.title ?? 'el producto seleccionado';
+                    throw new Error(`Stock insuficiente para ${productTitle}. Por favor, revisa tu carrito e inténtalo nuevamente.`)
+                }
+            });
+
             return {
                 updatedProducts,
                 order,

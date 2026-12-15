@@ -43,7 +43,8 @@ Next.js 15 App Router e-commerce (React 18, Prisma 5 / Postgres, NextAuth v5 bet
 - Todo hallazgo o tarea vive como issue en GitHub (`javikachuka/online-shop`). Nada de pendientes solo en el chat ni TODOs sueltos en el código.
 - Labels: área (`seo`, `bug`, `tech-debt`, `ux`) + prioridad (`p1`, `p2`, `p3`). Milestone por objetivo (ej. `SEO base`).
 - Toda tarjeta lleva evidencia (`archivo:línea`, URL, error) y criterios de aceptación tildables. Sin evidencia no se abre.
-- Rama por tarjeta: `tipo/<issue>-slug` (ej. `fix/12-producto-desactivado`). El PR cierra con `Closes #12`.
+- Rama por tarjeta: `tipo/<issue>-slug` (ej. `fix/12-producto-desactivado`).
+- **Todo PR debe linkear la tarjeta correspondiente**: el cuerpo del PR lleva `Closes #N` con el número de la issue (ej. `Closes #12`) para que GitHub la cierre automáticamente al mergear. Crear/verificar la tarjeta antes de abrir el PR; un PR sin `Closes #N` no está listo para revisión. La plantilla `.github/pull_request_template.md` trae el placeholder `Closes #`: completarlo, nunca dejarlo vacío.
 - Una tarjeta se pasa a Done solo con los criterios tildados y la verificación anotada en el issue (qué se probó y cómo).
 - `gh` está instalado: `gh issue create|list|view`, `gh issue comment`, `gh project`. Usarlo en vez de inventar un backlog paralelo.
 - Tablero: https://github.com/users/javikachuka/projects/1 (view `Tablero`, columnas `Todo` / `In Progress` / `Done`). Milestone vigente: `SEO base` (#1).
