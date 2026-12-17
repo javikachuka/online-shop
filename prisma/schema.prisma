@@ -246,7 +246,8 @@ model Order {
   isPaid               Boolean      @default(false)
   delivered            DateTime?
   paidAt               DateTime?
-  
+  sellerPaidNotifiedAt DateTime?     // Evita duplicar el mail interno de venta confirmada
+
   // Nuevos campos para el flujo de pago seguro
   orderStatus          OrderStatus  @default(pending_payment)
   reservationExpiresAt DateTime?    // NOW() + 15 minutos para reserva de stock

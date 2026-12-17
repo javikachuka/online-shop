@@ -49,6 +49,8 @@ async function getOrderEmailContext(orderId: string) {
   return {
     order,
     customerName: `${order.user.firstName} ${order.user.lastName}`.trim(),
+    customerEmail: order.user.email,
+    customerPhone: order.OrderAddress?.phone ?? null,
     items: order.OrderItem.map((item) => ({
       name: item.product.title,
       quantity: item.quantity,
@@ -56,6 +58,72 @@ async function getOrderEmailContext(orderId: string) {
     })),
     shippingAddress: buildShippingAddress(order),
   };
+}
+
+function buildSellerPayload(context: Awaited<ReturnType<typeof getOrderEmailContext>>) {
+  const { order, customerName, customerEmail, customerPhone, items, shippingAddress } = context;
+
+  return {
+    orderId: order.id,
+    customerName,
+    customerEmail,
+    customerPhone,
+    items,
+    total: order.total,
+    shippingAddress,
+    paymentMethodName: order.paymentMethod?.name ?? undefined,
+    deliveryMethod: order.deliveryMethod,
+  };
+}
+
+async function notifySeller(
+  orderId: string,
+  eventLabel: string,
+  options: { claimPaidNotification?: boolean } = {}
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    if (options.claimPaidNotification) {
+      // Claim atómico: solo el primer proceso (frontend o webhook) marca la orden
+      // como notificada y envía el mail, evitando duplicados por concurrencia.
+      const claim = await prisma.order.updateMany({
+        where: {
+          id: orderId,
+          isPaid: true,
+          sellerPaidNotifiedAt: null,
+        },
+        data: { sellerPaidNotifiedAt: new Date() },
+      });
+
+      if (claim.count === 0) {
+        return { ok: true, message: 'El mail interno ya fue enviado para esta orden' };
+      }
+    }
+
+    const context = await getOrderEmailContext(orderId);
+    const emailService = EmailService.getInstance();
+    const result = await emailService.sendSellerOrderNotificationEmail(
+      buildSellerPayload(context),
+      eventLabel
+    );
+
+    return {
+      ok: true,
+      message: result.sent
+        ? result.message
+        : `${result.message} (notificación omitida)`,
+    };
+  } catch (error) {
+    console.error('Error in notifySeller:', error);
+    return { ok: false, message: 'Error enviando notificación interna de venta' };
+  }
+}
+
+export async function sendNewOfflineOrderNotificationEmail(orderId: string) {
+  return notifySeller(orderId, 'Nuevo pedido offline pendiente');
+}
+
+export async function sendPaidSaleNotificationEmail(orderId: string) {
+  return notifySeller(orderId, 'Pago confirmado - Venta', { claimPaidNotification: true });
 }
 
 export async function sendOrderPaymentConfirmationEmail(orderId: string): Promise<{
