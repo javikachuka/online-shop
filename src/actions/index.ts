@@ -55,3 +55,4 @@ export * from './checkout/cancel-checkout-session'
 export * from './search/search-products'
 
 export * from './stock/admin-stock-movements'
+export * from './admin-sales-notifications'
