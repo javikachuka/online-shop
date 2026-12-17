@@ -1,5 +1,7 @@
 import { Resend } from 'resend';
 
+import { getSalesNotificationRecipients } from '@/lib/sales-notification-recipients';
+
 interface OrderEmailItem {
   name: string;
   quantity: number;
@@ -349,14 +351,8 @@ export class EmailService {
     }
   }
 
-  private getSalesNotificationEmails(): string[] {
-    const configured = process.env.SALES_NOTIFICATION_EMAILS ?? '';
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    return configured
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter((email, index, all) => emailRegex.test(email) && all.indexOf(email) === index);
+  private async getSalesNotificationEmails(): Promise<string[]> {
+    return getSalesNotificationRecipients();
   }
 
   private buildSellerOrderNotificationHtml(
@@ -423,9 +419,9 @@ export class EmailService {
     orderData: SellerOrderNotificationPayload,
     eventLabel: string
   ): Promise<{ sent: boolean; message: string }> {
-    const recipients = this.getSalesNotificationEmails();
+    const recipients = await this.getSalesNotificationEmails();
     if (recipients.length === 0) {
-      return { sent: false, message: 'No hay destinatarios configurados en SALES_NOTIFICATION_EMAILS' };
+      return { sent: false, message: 'No hay destinatarios configurados en el admin ni en SALES_NOTIFICATION_EMAILS' };
     }
 
     try {

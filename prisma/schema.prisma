@@ -394,6 +394,14 @@ model Company {
   @@index([isDefault])
 }
 
+// Destinatarios globales de las notificaciones internas de ventas.
+// Si hay filas, ganan a la variable de entorno SALES_NOTIFICATION_EMAILS.
+model SalesNotificationEmail {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
 // Modelo para almacenar sesiones de pedido temporales
 model OrderSession {
   id              String   @id @default(uuid())
