@@ -1,13 +1,22 @@
 'use client';
 
 import Script from 'next/script';
+import { usePathname } from 'next/navigation';
 
 interface Props {
   measurementId: string;
 }
 
+const NO_TRACK_PREFIXES = ['/admin'];
+
+const isNoTrackPath = (pathname: string | null) =>
+  NO_TRACK_PREFIXES.some((prefix) => pathname === prefix || pathname?.startsWith(`${prefix}/`));
+
 export const GoogleAnalytics = ({ measurementId }: Props) => {
-  if (!measurementId) return null;
+  const pathname = usePathname();
+
+  // No cargar GA en backoffice/admin para no contaminar métricas con tráfico interno.
+  if (!measurementId || isNoTrackPath(pathname)) return null;
 
   return (
     <>
