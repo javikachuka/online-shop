@@ -3,7 +3,10 @@ import { SITE_URL } from "@/config/site";
 
 export interface BreadcrumbItem {
     name: string;
+    /** URL absoluta (para JSON-LD). */
     url: string;
+    /** Ruta relativa (para links de UI). */
+    href: string;
 }
 
 type CategoryNode = {
@@ -55,9 +58,11 @@ export const getCategoryBreadcrumb = async (
 
     return chain.map((category) => {
         segments.push(category.slug);
+        const href = `/categoria/${segments.join("/")}`;
         return {
             name: category.name,
-            url: `${SITE_URL}/categoria/${segments.join("/")}`,
+            url: `${SITE_URL}${href}`,
+            href,
         };
     });
 };
