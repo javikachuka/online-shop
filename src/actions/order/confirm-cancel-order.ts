@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth.config";
 import { revalidatePath } from "next/cache";
-import { sendOrderPaymentConfirmationEmail } from "@/lib/order-email";
+import { sendOrderPaymentConfirmationEmail, sendPaidSaleNotificationEmail } from "@/lib/order-email";
 import { applyStockChange } from "@/lib/stock-movements";
 import { StockMovementType } from "@prisma/client";
 import * as Sentry from "@sentry/nextjs";
@@ -31,6 +31,11 @@ export async function confirmOrCancelOrder(orderId: string, action: 'confirm' | 
             const emailResult = await sendOrderPaymentConfirmationEmail(order.id);
             if (!emailResult.ok) {
                 console.error(`⚠️ No se pudo enviar el email de pago confirmado para la orden ${order.id}: ${emailResult.message}`);
+            }
+
+            const sellerEmailResult = await sendPaidSaleNotificationEmail(order.id);
+            if (!sellerEmailResult.ok) {
+                console.error(`⚠️ No se pudo notificar al equipo la venta ${order.id}: ${sellerEmailResult.message}`);
             }
 
             revalidatePath('/admin/orders')

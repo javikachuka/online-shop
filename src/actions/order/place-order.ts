@@ -4,7 +4,7 @@ import { auth } from "@/auth.config";
 import { Address, PaymentMethod } from "@/interfaces";
 import { calculateShippingCost } from "@/actions/shipping/calculate-shipping";
 import { prisma } from "@/lib/prisma";
-import { sendOrderTransferInstructionsEmail } from "@/lib/order-email";
+import { sendNewOfflineOrderNotificationEmail, sendOrderTransferInstructionsEmail } from "@/lib/order-email";
 import { applyStockChange } from "@/lib/stock-movements";
 import { StockMovementType } from "@prisma/client";
 import { buildOrderAnalyticsSummary } from "@/lib/analytics/order-analytics";
@@ -299,6 +299,11 @@ export async function placeOrder(productIds: ProductToOrder[], address: Address,
             const emailResult = await sendOrderTransferInstructionsEmail(prismaTx.order.id);
             if (!emailResult.ok) {
                 console.error(`⚠️ No se pudo enviar el email de transferencia para la orden ${prismaTx.order.id}: ${emailResult.message}`);
+            }
+
+            const sellerEmailResult = await sendNewOfflineOrderNotificationEmail(prismaTx.order.id);
+            if (!sellerEmailResult.ok) {
+                console.error(`⚠️ No se pudo notificar al equipo la orden offline ${prismaTx.order.id}: ${sellerEmailResult.message}`);
             }
         }
 

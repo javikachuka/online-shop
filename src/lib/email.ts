@@ -1,5 +1,7 @@
 import { Resend } from 'resend';
 
+import { getSalesNotificationRecipients } from '@/lib/sales-notification-recipients';
+
 interface OrderEmailItem {
   name: string;
   quantity: number;
@@ -24,6 +26,11 @@ interface TransferInstructionsPayload {
   alias?: string;
   accountNumber?: string;
   reservationHours?: number;
+}
+
+export interface SellerOrderNotificationPayload extends OrderConfirmationPayload {
+  customerEmail: string;
+  customerPhone?: string | null;
 }
 
 interface EmailLayoutOptions {
@@ -64,24 +71,42 @@ export class EmailService {
     html,
     context,
   }: {
-    to: string;
+    to: string | string[];
     subject: string;
     html: string;
     context: string; // e.g. 'welcome | user@x.com'
   }): Promise<void> {
     const from = this.getFromEmail();
+    const recipients = Array.isArray(to) ? to : [to];
 
-    const response = await this.resend.emails.send({ from, to, subject, html });
+    // Enviamos uno por uno para que un destinatario inválido no bloquee a los demás.
+    const results = await Promise.allSettled(
+      recipients.map((recipient) =>
+        this.resend.emails.send({ from, to: recipient, subject, html })
+      )
+    );
 
-    if (response.error) {
-      const { name, message, statusCode } = response.error as { name: string; message: string; statusCode: number };
-      console.error(
-        `[EmailService] Send failed | context=${context} | from=${from} | to=${to} | status=${statusCode} | ${name}: ${message}`
-      );
-      throw new Error(`[EmailService] ${name} (${statusCode}): ${message}`);
+    const failures: string[] = [];
+    results.forEach((result, index) => {
+      const recipient = recipients[index];
+      if (result.status === 'rejected') {
+        failures.push(`${recipient}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
+        return;
+      }
+
+      if (result.value.error) {
+        const { name, message, statusCode } = result.value.error as { name: string; message: string; statusCode: number };
+        failures.push(`${recipient}: ${name} (${statusCode}): ${message}`);
+        return;
+      }
+
+      console.log(`[EmailService] Sent | context=${context} | to=${recipient} | id=${result.value.data?.id}`);
+    });
+
+    if (failures.length > 0) {
+      console.error(`[EmailService] Send failed | context=${context} | from=${from} | ${failures.join(' | ')}`);
+      throw new Error(`[EmailService] Falló el envío a ${failures.length} destinatario(s)`);
     }
-
-    console.log(`[EmailService] Sent | context=${context} | to=${to} | id=${response.data?.id}`);
   }
 
   private getCompanyName(): string {
@@ -322,6 +347,97 @@ export class EmailService {
       });
     } catch (error) {
       console.error('[EmailService] Error in sendWelcomeEmail:', error);
+      throw error;
+    }
+  }
+
+  private async getSalesNotificationEmails(): Promise<string[]> {
+    return getSalesNotificationRecipients();
+  }
+
+  private buildSellerOrderNotificationHtml(
+    orderData: SellerOrderNotificationPayload,
+    eventLabel: string
+  ): string {
+    const orderUrl = `${this.getBaseUrl()}/admin/orders/${orderData.orderId}`;
+    const customerPhone = orderData.customerPhone
+      ? `<p style="margin:0;"><strong>Teléfono:</strong> ${this.escapeHtml(orderData.customerPhone)}</p>`
+      : '';
+
+    return this.renderEmailLayout({
+      title: `${eventLabel} - Pedido #${orderData.orderId}`,
+      subtitle: 'Notificación interna de la tienda',
+      accentColor: eventLabel.startsWith('Pago') ? '#16a34a' : '#2563eb',
+      introHtml: `<p>Hola equipo,</p>`,
+      bodyHtml: `
+        <div class="card">
+          <p style="margin:0 0 8px;"><strong>Evento:</strong> ${this.escapeHtml(eventLabel)}</p>
+          <p style="margin:0 0 8px;"><strong>Cliente:</strong> ${this.escapeHtml(orderData.customerName)}</p>
+          <p style="margin:0 0 8px;"><strong>Email:</strong> ${this.escapeHtml(orderData.customerEmail)}</p>
+          ${customerPhone}
+        </div>
+
+        <div class="card">
+          <p style="margin:0 0 8px;"><strong>Método de pago:</strong> ${this.escapeHtml(orderData.paymentMethodName || 'No especificado')}</p>
+          <p style="margin:0;"><strong>Modalidad de entrega:</strong> ${orderData.deliveryMethod === 'pickup' ? 'Retiro en local' : 'Envío a domicilio'}</p>
+        </div>
+
+        <h3>Resumen del pedido</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th style="text-align:center;">Cant.</th>
+              <th style="text-align:right;">Precio</th>
+              <th style="text-align:right;">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${this.renderOrderRows(orderData.items)}
+            <tr class="total-row">
+              <td colspan="3" style="text-align:right;">Total</td>
+              <td style="text-align:right;">${this.formatCurrency(orderData.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        ${orderData.shippingAddress ? `
+          <div class="card">
+            <p style="margin:0 0 6px;"><strong>Dirección de entrega</strong></p>
+            <p style="margin:0;">${this.escapeHtml(orderData.shippingAddress)}</p>
+          </div>
+        ` : ''}
+
+        <div style="text-align:center;">
+          <a href="${orderUrl}" class="button">Ver pedido en el admin</a>
+        </div>
+      `,
+    });
+  }
+
+  async sendSellerOrderNotificationEmail(
+    orderData: SellerOrderNotificationPayload,
+    eventLabel: string
+  ): Promise<{ sent: boolean; message: string }> {
+    const recipients = await this.getSalesNotificationEmails();
+    if (recipients.length === 0) {
+      return { sent: false, message: 'No hay destinatarios configurados en el admin ni en SALES_NOTIFICATION_EMAILS' };
+    }
+
+    try {
+      await this.send({
+        to: recipients,
+        subject: `${eventLabel} - Pedido #${orderData.orderId}`,
+        html: this.buildSellerOrderNotificationHtml(orderData, eventLabel),
+        context: `seller-order-notification | order=${orderData.orderId} | ${recipients.join(',')}`,
+      });
+
+      return {
+        sent: true,
+        message: `Notificación enviada a ${recipients.length} destinatario(s)`,
+      };
+    } catch (error) {
+      console.error('[EmailService] Error in sendSellerOrderNotificationEmail:', error);
       throw error;
     }
   }

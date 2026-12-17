@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { MercadoPagoConfig, Payment } from 'mercadopago';
-import { sendOrderPaymentConfirmationEmail } from '@/lib/order-email';
+import { sendOrderPaymentConfirmationEmail, sendPaidSaleNotificationEmail } from '@/lib/order-email';
 import { applyStockChange } from '@/lib/stock-movements';
 import { StockMovementType } from '@prisma/client';
 import { verifyMercadoPagoSignature } from '@/lib/mercadopago/signature';
@@ -200,6 +200,11 @@ async function processPaymentWebhook(paymentId: string) {
             const emailResult = await sendOrderPaymentConfirmationEmail(result.orderId);
             if (!emailResult.ok) {
                 console.error(`⚠️ No se pudo enviar el email de confirmación para la orden ${result.orderId}: ${emailResult.message}`);
+            }
+
+            const sellerEmailResult = await sendPaidSaleNotificationEmail(result.orderId);
+            if (!sellerEmailResult.ok) {
+                console.error(`⚠️ No se pudo notificar al equipo la venta ${result.orderId}: ${sellerEmailResult.message}`);
             }
         }
 

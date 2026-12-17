@@ -246,7 +246,8 @@ model Order {
   isPaid               Boolean      @default(false)
   delivered            DateTime?
   paidAt               DateTime?
-  
+  sellerPaidNotifiedAt DateTime?     // Evita duplicar el mail interno de venta confirmada
+
   // Nuevos campos para el flujo de pago seguro
   orderStatus          OrderStatus  @default(pending_payment)
   reservationExpiresAt DateTime?    // NOW() + 15 minutos para reserva de stock
@@ -391,6 +392,14 @@ model Company {
   
   @@index([slug])
   @@index([isDefault])
+}
+
+// Destinatarios globales de las notificaciones internas de ventas.
+// Si hay filas, ganan a la variable de entorno SALES_NOTIFICATION_EMAILS.
+model SalesNotificationEmail {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
 }
 
 // Modelo para almacenar sesiones de pedido temporales
