@@ -2,7 +2,7 @@
 
 import { validateMercadoPagoPayment } from './validate-mercadopago-payment';
 import { prisma } from '@/lib/prisma';
-import { sendOrderPaymentConfirmationEmail } from '@/lib/order-email';
+import { sendOrderPaymentConfirmationEmail, sendPaidSaleNotificationEmail } from '@/lib/order-email';
 import { applyStockChange } from '@/lib/stock-movements';
 import { StockMovementType } from '@prisma/client';
 import { OrderAnalyticsSummary } from '@/types/analytics';
@@ -81,6 +81,11 @@ export const processApprovedPayment = async (paymentId: string): Promise<Process
                     const emailResult = await sendOrderPaymentConfirmationEmail(result.orderId);
                     if (!emailResult.ok) {
                         console.error(`⚠️ No se pudo enviar el email de confirmación para la orden ${result.orderId}: ${emailResult.message}`);
+                    }
+
+                    const sellerEmailResult = await sendPaidSaleNotificationEmail(result.orderId);
+                    if (!sellerEmailResult.ok) {
+                        console.error(`⚠️ No se pudo notificar al equipo la venta ${result.orderId}: ${sellerEmailResult.message}`);
                     }
                 }
 
