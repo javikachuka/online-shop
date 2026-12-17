@@ -51,3 +51,5 @@ export * from './analytics/OrderPurchaseTracker';
 
 // SEO
 export * from './seo/JsonLd';
+
+export * from './ui/breadcrumb/Breadcrumb'
