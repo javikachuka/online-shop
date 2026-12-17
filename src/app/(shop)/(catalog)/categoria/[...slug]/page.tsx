@@ -2,7 +2,7 @@ export const revalidate = 604800 // 7 días
 
 import { getProductsByCategorySlug } from '@/actions';
 import { getCategoryBySlugPath } from '@/actions/category/getCategoryBySlugPath';
-import { Pagination, ProductGrid, Title } from '@/components';
+import { Breadcrumb, Pagination, ProductGrid, Title } from '@/components';
 import { notFound } from 'next/navigation';
 import { Metadata, ResolvingMetadata } from "next";
 import { getProductsByCategoryId } from '@/actions/category/getProductsByCategoryId';
@@ -47,17 +47,25 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) notFound();
   
   // Obtiene los productos paginados de la categoría usando el id
-  const { products, currentPage, totalPages } = await getProductsByCategoryId({ id: category.id, page });
+  const [{ products, currentPage, totalPages }, categoryBreadcrumb] = await Promise.all([
+    getProductsByCategoryId({ id: category.id, page }),
+    getCategoryBreadcrumb(category.id),
+  ]);
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: 'Inicio', url: `${SITE_URL}/` },
-    ...(await getCategoryBreadcrumb(category.id)),
+    ...categoryBreadcrumb,
   ]);
 
-  
+  const breadcrumbItems = [
+    { name: 'Inicio', href: '/' },
+    ...categoryBreadcrumb.map((item) => ({ name: item.name, href: item.href })),
+  ];
+
   return (
     <>
       <JsonLd data={breadcrumbJsonLd} />
+      <Breadcrumb items={breadcrumbItems} className="mt-4 mb-1" />
       <Title
         title={category.name}
         subtitle={category.description || ''}
