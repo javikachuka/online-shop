@@ -33,10 +33,32 @@ export const getPaginatedProductsWithImages = async ({page = 1, take = 12}: Pagi
                     orderBy: {
                         sortOrder: 'asc'
                     },
-                    take: 2,
                     select:{
                         id: true,
-                        url: true
+                        url: true,
+                        sortOrder: true,
+                        variantAssignments: {
+                            select: {
+                                id: true,
+                                sortOrder: true,
+                                isPrimary: true,
+                                variant: {
+                                    select: {
+                                        id: true,
+                                        attributes: {
+                                            select: {
+                                                attributeId: true,
+                                                value: {
+                                                    select: {
+                                                        value: true
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 variants: {

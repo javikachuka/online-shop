@@ -33,7 +33,32 @@ export const getProductsByCategorySlug = async ({ slug, page = 1, pageSize = 12 
         }
       },
       include: {
-        ProductImage: true,
+        ProductImage: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            id: true,
+            url: true,
+            sortOrder: true,
+            variantAssignments: {
+              select: {
+                id: true,
+                sortOrder: true,
+                isPrimary: true,
+                variant: {
+                  select: {
+                    id: true,
+                    attributes: {
+                      select: {
+                        attributeId: true,
+                        value: { select: { value: true } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         variants: {
             where: { isEnabled: true },
             include: {
