@@ -66,7 +66,8 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
       isEnabled: true,
       variants: {
         some: {
-          stock: { gt: 0 }
+          stock: { gt: 0 },
+          isEnabled: true,
         }
       }
     };
@@ -107,6 +108,7 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
           {
             variants: {
               some: {
+                isEnabled: true,
                 attributes: {
                   some: {
                     OR: [
@@ -155,7 +157,7 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
       whereConditions.variants = {
         some: {
           AND: [
-            { stock: { gt: 0 } },
+            { stock: { gt: 0 }, isEnabled: true },
             ...(minPrice !== undefined ? [{ price: { gte: minPrice } }] : []),
             ...(maxPrice !== undefined ? [{ price: { lte: maxPrice } }] : [])
           ]
@@ -168,6 +170,7 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
       const attributeConditions = Object.entries(attributes).map(([attributeId, valueIds]) => ({
         variants: {
           some: {
+            isEnabled: true,
             attributes: {
               some: {
                 attributeId: attributeId,
@@ -220,25 +223,50 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
         where: whereConditions,
         include: {
           ProductImage: {
-            take: 1,
-            select: { url: true }
+            orderBy: { sortOrder: 'asc' },
+            select: {
+              id: true,
+              url: true,
+              sortOrder: true,
+              variantAssignments: {
+                select: {
+                  id: true,
+                  sortOrder: true,
+                  isPrimary: true,
+                  variant: {
+                    select: {
+                      id: true,
+                      attributes: {
+                        select: {
+                          attributeId: true,
+                          value: { select: { value: true } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           variants: {
-            where: { stock: { gt: 0 } },
+            where: { stock: { gt: 0 }, isEnabled: true },
             select: {
               id: true,
               price: true,
               discountPercent: true,
               stock: true,
+              isEnabled: true,
               attributes: {
-                include: {
-                  attribute: true,
-                  value: true
+                select: {
+                  id: true,
+                  attributeId: true,
+                  valueId: true,
+                  attribute: { select: { id: true, name: true } },
+                  value: { select: { id: true, value: true } }
                 }
               }
             },
-            orderBy: { price: 'asc' },
-            take: 1
+            orderBy: { order: 'asc' }
           },
           categories: {
             include: {
@@ -295,13 +323,19 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
     const executionTime = Date.now() - startTime;
 
     return {
-      products: sortedProducts.map(product => ({
-        ...product,
-        image: product.ProductImage[0]?.url || '/imgs/placeholder.jpg',
-        minPrice: product.variants[0]?.price || 0,
-        discountPercent: product.variants[0]?.discountPercent || 0,
-        inStock: product.variants.some(v => v.stock > 0)
-      })),
+      products: sortedProducts.map(product => {
+        const cheapestVariant = product.variants.reduce(
+          (cheapest: any, variant: any) => (!cheapest || variant.price < cheapest.price ? variant : cheapest),
+          null
+        )
+        return {
+          ...product,
+          image: product.ProductImage[0]?.url || '/imgs/placeholder.jpg',
+          minPrice: cheapestVariant?.price || 0,
+          discountPercent: cheapestVariant?.discountPercent || 0,
+          inStock: product.variants.some(v => v.stock > 0)
+        }
+      }),
       total,
       page,
       limit,
