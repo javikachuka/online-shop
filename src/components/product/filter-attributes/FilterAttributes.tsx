@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { CartProduct, Product, ProductVariant } from "@/interfaces";
 import { QuantitySelector } from "@/components";
 import { useCartStore } from "@/store";
-import { currencyFormat } from "@/utils";
+import { currencyFormat, getColorDot, isColorAttributeName } from "@/utils";
 import { getProductImageForVariantUrl } from "@/utils/product-image-utils";
 import { cartProductToGaItem, cartToGaValue } from "@/utils/analytics-mappers";
 import { useAnalytics } from "@/hooks";
@@ -70,23 +70,37 @@ export const FilterAttributes = ({ product, filters, onVariantChange }: Props) =
 
         const attributeNames = Object.keys(filters);
         const urlParams = new URLSearchParams(window.location.search);
-        const fromUrl = Object.fromEntries(
-            attributeNames
-                .map((attrName) => [attrName, urlParams.get(attrName)])
-                .filter(([attrName, value]) => value && filters[attrName as string].includes(value as string))
-        ) as { [attrName: string]: string };
 
-        const allAttributesPresent = attributeNames.length > 0 && attributeNames.every((name) => fromUrl[name]);
-        if (!allAttributesPresent) return null;
+        // El listado solo manda el atributo visible (por ejemplo Color), asi que aceptamos
+        // seleccion parcial y completamos el resto con la primera variante con stock.
+        const partial: { [attrName: string]: string } = {};
+        for (const attrName of attributeNames) {
+            const value = urlParams.get(attrName);
+            if (value && filters[attrName].includes(value)) {
+                partial[attrName] = value;
+            }
+        }
+        if (Object.keys(partial).length === 0) return null;
 
-        const matchedVariant = variants.find((variant) =>
-            attributeNames.every((attrName) =>
+        const matchesPartial = (variant: ProductVariant) =>
+            Object.entries(partial).every(([attrName, value]) =>
                 variant.attributes.some(
-                    (attr) => attr.attribute.name === attrName && attr.value.value === fromUrl[attrName]
+                    (attr) => attr.attribute.name === attrName && attr.value.value === value
                 )
-            )
-        );
-        return matchedVariant ? fromUrl : null;
+            );
+
+        const matchedWithStock = variants.find((variant) => matchesPartial(variant) && variant.stock > 0);
+        const matchedAny = matchedWithStock || variants.find((variant) => matchesPartial(variant));
+        if (!matchedAny) return null;
+
+        const completed: { [attrName: string]: string } = { ...partial };
+        for (const attrName of attributeNames) {
+            if (completed[attrName]) continue;
+            const attr = matchedAny.attributes.find((a) => a.attribute.name === attrName);
+            if (attr) completed[attrName] = attr.value.value;
+        }
+
+        return completed;
     };
     const [selectedAttributes, setSelectedAttributes] = useState<{ [attrName: string]: string }>(getDefaultSelectedAttributes());
     const [quantity, setQuantity] = useState<number>(1);
@@ -374,47 +388,85 @@ export const FilterAttributes = ({ product, filters, onVariantChange }: Props) =
                         Debe seleccionar una combinación*
                     </span>
                 )}
-                {Object.entries(filters).map(([attrName, values]) => (
-                    <div key={attrName} className="mb-2">
-                        <span className="font-bold mr-2">{attrName}:</span>
-                        <div className="flex gap-2 my-2 flex-wrap">
-                            {Array.isArray(values)
-                                ? values.map((value: string) => {
-                                      const isSelected =
-                                          selectedAttributes[attrName] ===
-                                          value;
-                                      const available = isOptionAvailable(
-                                          attrName,
-                                          value
-                                      );
-                                      return (
-                                          <button
-                                              key={value}
-                                              onClick={() =>
-                                                  available &&
-                                                  handleClickFilter(
-                                                      attrName,
-                                                      value
-                                                  )
-                                              }
-                                              className={`btn ${
-                                                  isSelected
-                                                      ? "btn-primary"
-                                                      : "btn-outline"
-                                              } ${
-                                                  !available ? "btn-dashed" : ""
-                                              }`}
-                                              type="button"
-                                              disabled={!available}
-                                          >
-                                              {value}
-                                          </button>
-                                      );
-                                  })
-                                : null}
+                {Object.entries(filters).map(([attrName, values]) => {
+                    const isColorFilter = isColorAttributeName(attrName);
+                    const isSingle = Array.isArray(values) && values.length === 1;
+                    const baseClass =
+                        "inline-flex h-7 min-w-7 items-center gap-1 rounded-full border px-2.5 text-[11px] transition-colors";
+                    return (
+                        <div key={attrName} className="mb-2">
+                            <span className="font-bold mr-2">{attrName}:</span>
+                            <div className="flex gap-2 my-2 flex-wrap">
+                                {Array.isArray(values)
+                                    ? values.map((value: string) => {
+                                          const isSelected =
+                                              selectedAttributes[attrName] ===
+                                              value;
+                                          const available = isOptionAvailable(
+                                              attrName,
+                                              value
+                                          );
+                                          const dot = isColorFilter ? (
+                                              <span
+                                                  aria-hidden="true"
+                                                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-black/10"
+                                                  style={{
+                                                      backgroundColor:
+                                                          getColorDot(value),
+                                                  }}
+                                              />
+                                          ) : null;
+
+                                          // Un solo valor: etiqueta informativa como en las cards.
+                                          if (isSingle) {
+                                              return (
+                                                  <span
+                                                      key={value}
+                                                      className={`${baseClass} ${
+                                                          available
+                                                              ? "border-gray-200 bg-white text-gray-700"
+                                                              : "border-dashed border-gray-300 bg-white text-gray-400"
+                                                      }`}
+                                                  >
+                                                      {dot}
+                                                      {value}
+                                                  </span>
+                                              );
+                                          }
+
+                                          return (
+                                              <button
+                                                  key={value}
+                                                  onClick={() =>
+                                                      available &&
+                                                      handleClickFilter(
+                                                          attrName,
+                                                          value
+                                                      )
+                                                  }
+                                                  className={`${baseClass} ${
+                                                      !available
+                                                          ? "border-dashed border-gray-300 bg-white text-gray-400 cursor-not-allowed"
+                                                          : isSelected
+                                                            ? "border-gray-900 bg-gray-900 text-white"
+                                                            : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"
+                                                  }`}
+                                                  type="button"
+                                                  disabled={!available}
+                                                  title={value}
+                                                  aria-label={`${attrName}: ${value}`}
+                                                  aria-pressed={isSelected}
+                                              >
+                                                  {dot}
+                                                  {value}
+                                              </button>
+                                          );
+                                      })
+                                    : null}
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
                 {/* Solo mostrar mensaje si NO hay variantes posibles */}
                 {Object.keys(selectedAttributes).length > 0 &&
                     filteredVariants.length === 0 && (

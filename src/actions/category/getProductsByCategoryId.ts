@@ -28,7 +28,32 @@ export const getProductsByCategoryId = async ({ id, page = 1, pageSize = 12 }: G
         }
       },
       include: {
-        ProductImage: true,
+        ProductImage: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            id: true,
+            url: true,
+            sortOrder: true,
+            variantAssignments: {
+              select: {
+                id: true,
+                sortOrder: true,
+                isPrimary: true,
+                variant: {
+                  select: {
+                    id: true,
+                    attributes: {
+                      select: {
+                        attributeId: true,
+                        value: { select: { value: true } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         variants: {
           where: { isEnabled: true },
           include: {
