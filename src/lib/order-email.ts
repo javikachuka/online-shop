@@ -60,19 +60,29 @@ async function getOrderEmailContext(orderId: string) {
   };
 }
 
-function buildSellerPayload(context: Awaited<ReturnType<typeof getOrderEmailContext>>) {
-  const { order, customerName, customerEmail, customerPhone, items, shippingAddress } = context;
+function buildOrderEmailPayload(context: Awaited<ReturnType<typeof getOrderEmailContext>>) {
+  const { order, customerName, items, shippingAddress } = context;
 
   return {
     orderId: order.id,
     customerName,
-    customerEmail,
-    customerPhone,
     items,
+    subTotal: order.subTotal,
+    discounts: order.discounts,
+    shippingCost: order.shippingCost,
+    freeShipping: order.freeShipping,
+    deliveryMethod: order.deliveryMethod,
     total: order.total,
     shippingAddress,
     paymentMethodName: order.paymentMethod?.name ?? undefined,
-    deliveryMethod: order.deliveryMethod,
+  };
+}
+
+function buildSellerPayload(context: Awaited<ReturnType<typeof getOrderEmailContext>>) {
+  return {
+    ...buildOrderEmailPayload(context),
+    customerEmail: context.customerEmail,
+    customerPhone: context.customerPhone,
   };
 }
 
@@ -131,18 +141,12 @@ export async function sendOrderPaymentConfirmationEmail(orderId: string): Promis
   message: string;
 }> {
   try {
-    const { order, customerName, items, shippingAddress } = await getOrderEmailContext(orderId);
-
+    const context = await getOrderEmailContext(orderId);
     const emailService = EmailService.getInstance();
-    await emailService.sendOrderConfirmationEmail(order.user.email, {
-      orderId: order.id,
-      customerName,
-      items,
-      total: order.total,
-      shippingAddress,
-      paymentMethodName: order.paymentMethod?.name ?? undefined,
-      deliveryMethod: order.deliveryMethod,
-    });
+    await emailService.sendOrderConfirmationEmail(
+      context.customerEmail,
+      buildOrderEmailPayload(context)
+    );
 
     return {
       ok: true,
@@ -163,24 +167,18 @@ export async function sendOrderTransferInstructionsEmail(orderId: string): Promi
   message: string;
 }> {
   try {
-    const { order, customerName, items, shippingAddress } = await getOrderEmailContext(orderId);
-
+    const context = await getOrderEmailContext(orderId);
     const emailService = EmailService.getInstance();
-    await emailService.sendTransferInstructionsEmail(order.user.email, {
-      orderId: order.id,
-      customerName,
-      items,
-      total: order.total,
-      shippingAddress,
-      paymentMethodName: order.paymentMethod?.name ?? 'Transferencia bancaria',
-      deliveryMethod: order.deliveryMethod,
+    await emailService.sendTransferInstructionsEmail(context.customerEmail, {
+      ...buildOrderEmailPayload(context),
+      paymentMethodName: context.order.paymentMethod?.name ?? 'Transferencia bancaria',
     }, {
-      bankName: order.company?.bankName ?? undefined,
-      accountHolder: order.company?.accountHolder ?? undefined,
-      cbu: order.company?.cbu ?? undefined,
-      cvu: order.company?.cvu ?? undefined,
-      alias: order.company?.alias ?? undefined,
-      accountNumber: order.company?.accountNumber ?? undefined,
+      bankName: context.order.company?.bankName ?? undefined,
+      accountHolder: context.order.company?.accountHolder ?? undefined,
+      cbu: context.order.company?.cbu ?? undefined,
+      cvu: context.order.company?.cvu ?? undefined,
+      alias: context.order.company?.alias ?? undefined,
+      accountNumber: context.order.company?.accountNumber ?? undefined,
       reservationHours: 12,
     });
 
