@@ -2,6 +2,7 @@
 
 import {prisma} from '@/lib/prisma';
 import { Company, CreateCompanyInput, UpdateCompanyInput } from '@/interfaces';
+import { normalizeCbuCvu } from '@/utils/company-transfer';
 import { revalidatePath, revalidateTag, unstable_noStore as noStore } from 'next/cache';
 
 const findPreferredCompany = async (): Promise<Company | null> => {
@@ -97,7 +98,7 @@ export const createCompany = async (data: CreateCompanyInput) => {
 
     const company = await prisma.company.create({
       data: {
-        ...data,
+        ...normalizeCbuCvu(data),
         isDefault: shouldBeDefault,
         isActive: data.isActive ?? true,
         currency: data.currency ?? 'ARS',
@@ -149,7 +150,7 @@ export const updateCompany = async (data: UpdateCompanyInput) => {
 
     const company = await prisma.company.update({
       where: { id },
-      data: updateData
+      data: normalizeCbuCvu(updateData)
     });
 
     // ✅ Revalidar múltiples rutas específicas y layouts

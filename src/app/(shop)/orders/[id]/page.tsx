@@ -1,6 +1,6 @@
 import { getDefaultCompany, getOrderById } from "@/actions";
 import { OrderPurchaseTracker, OrderStatus, ProductImage, Title } from "@/components";
-import { currencyFormat, getNameAttributes } from "@/utils";
+import { currencyFormat, getNameAttributes, getTransferDetailRows } from "@/utils";
 import { getOrderProductTitles, getOrderItemImage } from "@/utils/order-utils";
 import { buildOrderAnalyticsSummary } from "@/lib/analytics/order-analytics";
 import Link from "next/link";
@@ -44,6 +44,7 @@ export default async function CategoryPage({ params }: Props) {
     }
 
     const orderItems = orderData.order?.OrderItem || [];
+    const transferRows = getTransferDetailRows(companyData);
 
     // Para transferencia bancaria, la orden solo se considera vendida cuando el admin
     // confirmó manualmente que el pago se acreditó, no en el momento del checkout.
@@ -64,15 +65,14 @@ export default async function CategoryPage({ params }: Props) {
                     <div className="mt-4 mb-4 p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 ">
                         <p className="font-bold mb-2">Datos para realizar la transferencia bancaria:</p>
                         {
-                            companyData ? (
+                            transferRows.length > 0 ? (
                                 <ul className="mb-2 text-sm">
-                                    <li>Banco: {companyData.bankName}</li>
-                                    <li>CBU: {companyData.cbu}</li>
-                                    <li>Alias: {companyData.alias}</li>
-                                    <li>Titular: {companyData.accountHolder}</li>
+                                    {transferRows.map(({ label, value }) => (
+                                        <li key={label}>{label}: {value}</li>
+                                    ))}
                                 </ul>
                             ) : (
-                                <p>No se encontraron datos de la empresa.</p>
+                                <p className="mb-2 text-sm">No se encontraron datos de la empresa.</p>
                             )
                         }
                         <p className="text-sm mb-2">El pedido será almacenado hasta <span className="font-bold">12hs</span>. Si no se acredita el pago en ese plazo, el pedido se cancelará automáticamente.</p>

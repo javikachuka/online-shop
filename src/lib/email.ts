@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 
 import { getSalesNotificationRecipients } from '@/lib/sales-notification-recipients';
+import { getTransferDetailRows } from '@/utils/company-transfer';
 
 interface OrderEmailItem {
   name: string;
@@ -512,14 +513,9 @@ export class EmailService {
       const itemsHTML = this.renderOrderRows(orderData.items);
       const reservationHours = transferData.reservationHours ?? 12;
 
-      const transferDetails = [
-        transferData.bankName ? `<li><strong>Banco:</strong> ${this.escapeHtml(transferData.bankName)}</li>` : '',
-        transferData.accountHolder ? `<li><strong>Titular:</strong> ${this.escapeHtml(transferData.accountHolder)}</li>` : '',
-        transferData.cbu ? `<li><strong>CBU:</strong> ${this.escapeHtml(transferData.cbu)}</li>` : '',
-        transferData.cvu ? `<li><strong>CVU:</strong> ${this.escapeHtml(transferData.cvu)}</li>` : '',
-        transferData.alias ? `<li><strong>Alias:</strong> ${this.escapeHtml(transferData.alias)}</li>` : '',
-        transferData.accountNumber ? `<li><strong>Número de cuenta:</strong> ${this.escapeHtml(transferData.accountNumber)}</li>` : '',
-      ].filter(Boolean).join('');
+      const transferDetails = getTransferDetailRows(transferData)
+        .map(({ label, value }) => `<li><strong>${label}:</strong> ${this.escapeHtml(value)}</li>`)
+        .join('');
 
       const htmlContent = this.renderEmailLayout({
         title: `Instrucciones para tu transferencia - Pedido #${orderData.orderId}`,
