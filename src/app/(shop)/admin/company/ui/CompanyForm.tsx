@@ -59,7 +59,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
     // Datos bancarios
     bankName: company?.bankName || '',
     accountHolder: company?.accountHolder || '',
-    cbu: company?.cbu || '',
+    cbu: company?.cvu ? '' : (company?.cbu || ''),
     cvu: company?.cvu || '',
     alias: company?.alias || '',
     iban: company?.iban || '',
@@ -82,7 +82,10 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
   const handleInputChange = (field: keyof CreateCompanyInput, value: string | boolean | number) => {
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: value,
+      // CBU y CVU son excluyentes: completar uno limpia el otro
+      ...(field === 'cbu' && value ? { cvu: '' } : {}),
+      ...(field === 'cvu' && value ? { cbu: '' } : {}),
     }));
   };
 
@@ -502,6 +505,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="XXXXXXXXXXXXXXXXXXXXXXXX"
               />
+              <p className="text-xs text-gray-500 mt-1">Excluyente con CVU: al completar uno se limpia el otro.</p>
             </div>
             
             <div>
@@ -515,6 +519,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({ company }) => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 placeholder="XXXXXXXXXXXXXXXXXXXXXXXX"
               />
+              <p className="text-xs text-gray-500 mt-1">Excluyente con CBU: al completar uno se limpia el otro.</p>
             </div>
             
             <div>
