@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 
 import { getSalesNotificationRecipients } from '@/lib/sales-notification-recipients';
+import { getTransferDetailRows } from '@/utils/company-transfer';
 
 interface OrderEmailItem {
   name: string;
@@ -12,10 +13,14 @@ interface OrderConfirmationPayload {
   orderId: string;
   customerName: string;
   items: OrderEmailItem[];
+  subTotal: number;
+  discounts: number;
+  shippingCost: number;
+  freeShipping: boolean;
+  deliveryMethod: string;
   total: number;
   shippingAddress?: string;
   paymentMethodName?: string;
-  deliveryMethod?: string;
 }
 
 interface TransferInstructionsPayload {
@@ -147,6 +152,53 @@ export class EmailService {
         <td style="text-align:right;">${this.formatCurrency(item.quantity * item.price)}</td>
       </tr>
     `).join('');
+  }
+
+  // Desglose del total: subtotal de productos - descuentos + envío = total
+  private renderOrderSummary(orderData: OrderConfirmationPayload, totalLabel = 'Total'): string {
+    const discountsRow = orderData.discounts > 0 ? `
+      <tr>
+        <td colspan="3" style="text-align:right;">Descuentos (productos y método de pago)</td>
+        <td style="text-align:right;color:#dc2626;">-${this.formatCurrency(orderData.discounts)}</td>
+      </tr>
+    ` : '';
+
+    const shippingRow = orderData.deliveryMethod !== 'pickup' ? `
+      <tr>
+        <td colspan="3" style="text-align:right;">Envío a domicilio</td>
+        <td style="text-align:right;">${
+          orderData.freeShipping
+            ? '<span style="color:#16a34a;font-weight:bold;">¡GRATIS!</span>'
+            : this.formatCurrency(orderData.shippingCost)
+        }</td>
+      </tr>
+    ` : '';
+
+    return `
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th style="text-align:center;">Cant.</th>
+            <th style="text-align:right;">Precio</th>
+            <th style="text-align:right;">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${this.renderOrderRows(orderData.items)}
+          <tr>
+            <td colspan="3" style="text-align:right;">Subtotal</td>
+            <td style="text-align:right;">${this.formatCurrency(orderData.subTotal)}</td>
+          </tr>
+          ${discountsRow}
+          ${shippingRow}
+          <tr class="total-row">
+            <td colspan="3" style="text-align:right;">${this.escapeHtml(totalLabel)}</td>
+            <td style="text-align:right;">${this.formatCurrency(orderData.total)}</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
   }
 
   private renderEmailLayout({ title, subtitle, introHtml, bodyHtml, accentColor }: EmailLayoutOptions): string {
@@ -383,23 +435,7 @@ export class EmailService {
         </div>
 
         <h3>Resumen del pedido</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th style="text-align:center;">Cant.</th>
-              <th style="text-align:right;">Precio</th>
-              <th style="text-align:right;">Subtotal</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${this.renderOrderRows(orderData.items)}
-            <tr class="total-row">
-              <td colspan="3" style="text-align:right;">Total</td>
-              <td style="text-align:right;">${this.formatCurrency(orderData.total)}</td>
-            </tr>
-          </tbody>
-        </table>
+        ${this.renderOrderSummary(orderData)}
 
         ${orderData.shippingAddress ? `
           <div class="card">
@@ -445,7 +481,6 @@ export class EmailService {
   async sendOrderConfirmationEmail(to: string, orderData: OrderConfirmationPayload): Promise<void> {
     try {
       const orderUrl = `${this.getBaseUrl()}/orders/${orderData.orderId}`;
-      const itemsHTML = this.renderOrderRows(orderData.items);
       const htmlContent = this.renderEmailLayout({
         title: `Pago confirmado para tu pedido #${orderData.orderId}`,
         subtitle: 'Tu compra fue acreditada correctamente',
@@ -459,23 +494,7 @@ export class EmailService {
           </div>
 
           <h3>Resumen de la compra</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th style="text-align:center;">Cant.</th>
-                <th style="text-align:right;">Precio</th>
-                <th style="text-align:right;">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHTML}
-              <tr class="total-row">
-                <td colspan="3" style="text-align:right;">Total</td>
-                <td style="text-align:right;">${this.formatCurrency(orderData.total)}</td>
-              </tr>
-            </tbody>
-          </table>
+          ${this.renderOrderSummary(orderData)}
 
           ${orderData.shippingAddress ? `
             <div class="card">
@@ -509,17 +528,11 @@ export class EmailService {
   ): Promise<void> {
     try {
       const orderUrl = `${this.getBaseUrl()}/orders/${orderData.orderId}`;
-      const itemsHTML = this.renderOrderRows(orderData.items);
       const reservationHours = transferData.reservationHours ?? 12;
 
-      const transferDetails = [
-        transferData.bankName ? `<li><strong>Banco:</strong> ${this.escapeHtml(transferData.bankName)}</li>` : '',
-        transferData.accountHolder ? `<li><strong>Titular:</strong> ${this.escapeHtml(transferData.accountHolder)}</li>` : '',
-        transferData.cbu ? `<li><strong>CBU:</strong> ${this.escapeHtml(transferData.cbu)}</li>` : '',
-        transferData.cvu ? `<li><strong>CVU:</strong> ${this.escapeHtml(transferData.cvu)}</li>` : '',
-        transferData.alias ? `<li><strong>Alias:</strong> ${this.escapeHtml(transferData.alias)}</li>` : '',
-        transferData.accountNumber ? `<li><strong>Número de cuenta:</strong> ${this.escapeHtml(transferData.accountNumber)}</li>` : '',
-      ].filter(Boolean).join('');
+      const transferDetails = getTransferDetailRows(transferData)
+        .map(({ label, value }) => `<li><strong>${label}:</strong> ${this.escapeHtml(value)}</li>`)
+        .join('');
 
       const htmlContent = this.renderEmailLayout({
         title: `Instrucciones para tu transferencia - Pedido #${orderData.orderId}`,
@@ -535,23 +548,7 @@ export class EmailService {
           </div>
 
           <h3>Resumen de la compra</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th style="text-align:center;">Cant.</th>
-                <th style="text-align:right;">Precio</th>
-                <th style="text-align:right;">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHTML}
-              <tr class="total-row">
-                <td colspan="3" style="text-align:right;">Total a transferir</td>
-                <td style="text-align:right;">${this.formatCurrency(orderData.total)}</td>
-              </tr>
-            </tbody>
-          </table>
+          ${this.renderOrderSummary(orderData, 'Total a transferir')}
 
           <div class="card">
             <p style="margin-top:0;"><strong>Datos bancarios</strong></p>
