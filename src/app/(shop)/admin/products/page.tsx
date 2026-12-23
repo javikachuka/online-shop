@@ -43,9 +43,14 @@ export default async function OrdersPage({ searchParams }: Props) {
                         label="Buscar productos"
                         placeholder="Buscar por título, SKU o slug..."
                     />
-                    <Link href={'/admin/product/new'} className="btn-primary">
-                        Nuevo Producto
-                    </Link>
+                    <div className="flex items-center gap-3">
+                        <Link href={'/admin/precios'} className="btn-secondary">
+                            Actualización masiva de precios
+                        </Link>
+                        <Link href={'/admin/product/new'} className="btn-primary">
+                            Nuevo Producto
+                        </Link>
+                    </div>
                 </div>
 
             <div className="mb-10">
