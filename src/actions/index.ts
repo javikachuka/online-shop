@@ -25,6 +25,7 @@ export * from './product/is-product-visible'
 export * from './product/get-paginated-products'
 export * from './product/save-update-product'
 export * from './product/duplicate-product'
+export * from './product/bulk-update-prices'
 
 export * from './payments/set-order-transaction-id'
 export * from './payments/paypal-check-payment'
