@@ -1,6 +1,7 @@
 'use server';
 
 import {prisma} from '@/lib/prisma';
+import type { Prisma } from '@prisma/client';
 import { normalizeSearchText, validateSearchTerm, calculateRelevance } from '@/utils/search-utils';
 
 export interface SearchFilters {
@@ -34,12 +35,175 @@ export interface SearchResult {
     normalizedQuery: string;
     totalResults: number;
     executionTime: number;
+    // Presentes solo cuando se relajó la búsqueda por no haber coincidencias exactas
+    isFallback?: boolean;
+    effectiveQuery?: string;
+    removedTerms?: string[];
   };
 }
 
+const productInclude = {
+  ProductImage: {
+    orderBy: { sortOrder: 'asc' },
+    select: {
+      id: true,
+      url: true,
+      sortOrder: true,
+      variantAssignments: {
+        select: {
+          id: true,
+          sortOrder: true,
+          isPrimary: true,
+          variant: {
+            select: {
+              id: true,
+              attributes: {
+                select: {
+                  attributeId: true,
+                  value: { select: { value: true } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  variants: {
+    where: { stock: { gt: 0 }, isEnabled: true },
+    select: {
+      id: true,
+      price: true,
+      discountPercent: true,
+      stock: true,
+      isEnabled: true,
+      attributes: {
+        select: {
+          id: true,
+          attributeId: true,
+          valueId: true,
+          attribute: { select: { id: true, name: true } },
+          value: { select: { id: true, value: true } }
+        }
+      }
+    },
+    orderBy: { order: 'asc' }
+  },
+  categories: {
+    include: {
+      category: {
+        select: { id: true, name: true, slug: true }
+      }
+    }
+  }
+} satisfies Prisma.ProductInclude;
+
+const buildProductTokenConditions = (token: string) => ({
+  OR: [
+    { title: { contains: token, mode: 'insensitive' as const } },
+    { description: { contains: token, mode: 'insensitive' as const } },
+    { tags: { has: token } },
+    {
+      categories: {
+        some: {
+          category: {
+            name: { contains: token, mode: 'insensitive' as const }
+          }
+        }
+      }
+    },
+    {
+      variants: {
+        some: {
+          isEnabled: true,
+          attributes: {
+            some: {
+              OR: [
+                { attribute: { name: { contains: token, mode: 'insensitive' as const } } },
+                { value: { value: { contains: token, mode: 'insensitive' as const } } }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+});
+
+const buildSuggestionTokenConditions = (token: string) => ({
+  OR: [
+    { title: { contains: token, mode: 'insensitive' as const } },
+    { tags: { has: token } },
+    {
+      variants: {
+        some: {
+          stock: { gt: 0 },
+          isEnabled: true,
+          attributes: {
+            some: {
+              OR: [
+                { attribute: { name: { contains: token, mode: 'insensitive' as const } } },
+                { value: { value: { contains: token, mode: 'insensitive' as const } } }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+});
+
+/**
+ * Relaja progresivamente un término multi-palabra descartando primero los tokens
+ * con menos coincidencias, y conservando la mayor cantidad de términos posible.
+ * Ej: "funda iphone 17 base" -> "funda iphone 17" (se descarta "base").
+ */
+const relaxTokens = async (
+  tokens: string[],
+  countMatches: (tokens: string[]) => Promise<number>
+): Promise<{ tokens: string[]; removedTerms: string[] } | null> => {
+  const counts = await Promise.all(tokens.map(token => countMatches([token])));
+
+  // Los tokens más escasos (o sin coincidencias) se descartan primero
+  const indicesByScarcity = tokens
+    .map((_, index) => index)
+    .sort((a, b) => counts[a] - counts[b] || b - a);
+
+  for (let dropCount = 1; dropCount < tokens.length; dropCount++) {
+    const droppedIndices = indicesByScarcity.slice(0, dropCount);
+    const droppedSet = new Set(droppedIndices);
+    const candidateTokens = tokens.filter((_, index) => !droppedSet.has(index));
+    if (candidateTokens.length === 0) break;
+
+    if ((await countMatches(candidateTokens)) > 0) {
+      return {
+        tokens: candidateTokens,
+        removedTerms: tokens.filter((_, index) => droppedSet.has(index))
+      };
+    }
+  }
+
+  return null;
+};
+
+const getOrderBy = (sortBy: SearchFilters['sortBy']): any => {
+  switch (sortBy) {
+    case 'price-asc':
+      return { variants: { _min: { price: 'asc' } } };
+    case 'price-desc':
+      return { variants: { _min: { price: 'desc' } } };
+    case 'newest':
+      return { createdAt: 'desc' };
+    case 'name':
+      return { title: 'asc' };
+    default: // relevance: se ordena por relevancia en memoria
+      return { title: 'asc' };
+  }
+};
+
 export const searchProducts = async (filters: SearchFilters = {}): Promise<SearchResult> => {
   const startTime = Date.now();
-  
+
   const {
     query = '',
     categoryId,
@@ -61,8 +225,8 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
     .filter(token => token.length > 1);
 
   try {
-    // Construir condiciones de filtro
-    const whereConditions: any = {
+    // Condiciones base (sin texto): siempre filtran productos/variantes habilitados y con stock
+    const baseWhere: any = {
       isEnabled: true,
       variants: {
         some: {
@@ -72,80 +236,9 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
       }
     };
 
-    // Filtro de texto
-    if (searchQuery && validation.isValid) {
-      const buildTokenConditions = (token: string) => ({
-        OR: [
-          {
-            title: {
-              contains: token,
-              mode: 'insensitive'
-            }
-          },
-          {
-            description: {
-              contains: token,
-              mode: 'insensitive'
-            }
-          },
-          {
-            tags: {
-              has: token
-            }
-          },
-          {
-            categories: {
-              some: {
-                category: {
-                  name: {
-                    contains: token,
-                    mode: 'insensitive'
-                  }
-                }
-              }
-            }
-          },
-          {
-            variants: {
-              some: {
-                isEnabled: true,
-                attributes: {
-                  some: {
-                    OR: [
-                      {
-                        attribute: {
-                          name: {
-                            contains: token,
-                            mode: 'insensitive'
-                          }
-                        }
-                      },
-                      {
-                        value: {
-                          value: {
-                            contains: token,
-                            mode: 'insensitive'
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      });
-
-      whereConditions.AND = [
-        ...(whereConditions.AND || []),
-        ...searchTokens.map(buildTokenConditions)
-      ];
-    }
-
     // Filtro por categoría
     if (categoryId) {
-      whereConditions.categories = {
+      baseWhere.categories = {
         some: {
           categoryId: categoryId
         }
@@ -154,7 +247,7 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
 
     // Filtro por precio
     if (minPrice !== undefined || maxPrice !== undefined) {
-      whereConditions.variants = {
+      baseWhere.variants = {
         some: {
           AND: [
             { stock: { gt: 0 }, isEnabled: true },
@@ -165,127 +258,72 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
       };
     }
 
-    // Filtros por atributos
-    if (Object.keys(attributes).length > 0) {
-      const attributeConditions = Object.entries(attributes).map(([attributeId, valueIds]) => ({
-        variants: {
-          some: {
-            isEnabled: true,
-            attributes: {
-              some: {
-                attributeId: attributeId,
-                valueId: { in: valueIds }
-              }
-            }
-          }
-        }
-      }));
-
-      whereConditions.AND = attributeConditions;
-    }
-
-    // Obtener productos con paginación
-    const skip = (page - 1) * limit;
-    
-    let orderBy: any = {};
-    
-    switch (sortBy) {
-      case 'price-asc':
-        orderBy = {
+    // Filtros por atributos (se agregan a AND, sin sobrescribir las condiciones de texto)
+    const extraAnd: any[] = Object.keys(attributes).length > 0
+      ? Object.entries(attributes).map(([attributeId, valueIds]) => ({
           variants: {
-            _min: {
-              price: 'asc'
-            }
-          }
-        };
-        break;
-      case 'price-desc':
-        orderBy = {
-          variants: {
-            _min: {
-              price: 'desc'
-            }
-          }
-        };
-        break;
-      case 'newest':
-        orderBy = { createdAt: 'desc' };
-        break;
-      case 'name':
-        orderBy = { title: 'asc' };
-        break;
-      default: // relevance
-        orderBy = { title: 'asc' }; // Por defecto, luego ordenaremos por relevancia
-    }
-
-    const [products, total] = await Promise.all([
-      prisma.product.findMany({
-        where: whereConditions,
-        include: {
-          ProductImage: {
-            orderBy: { sortOrder: 'asc' },
-            select: {
-              id: true,
-              url: true,
-              sortOrder: true,
-              variantAssignments: {
-                select: {
-                  id: true,
-                  sortOrder: true,
-                  isPrimary: true,
-                  variant: {
-                    select: {
-                      id: true,
-                      attributes: {
-                        select: {
-                          attributeId: true,
-                          value: { select: { value: true } }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          variants: {
-            where: { stock: { gt: 0 }, isEnabled: true },
-            select: {
-              id: true,
-              price: true,
-              discountPercent: true,
-              stock: true,
+            some: {
               isEnabled: true,
               attributes: {
-                select: {
-                  id: true,
-                  attributeId: true,
-                  valueId: true,
-                  attribute: { select: { id: true, name: true } },
-                  value: { select: { id: true, value: true } }
+                some: {
+                  attributeId: attributeId,
+                  valueId: { in: valueIds }
                 }
-              }
-            },
-            orderBy: { order: 'asc' }
-          },
-          categories: {
-            include: {
-              category: {
-                select: { id: true, name: true, slug: true }
               }
             }
           }
-        },
-        skip,
-        take: limit,
-        orderBy
-      }),
-      prisma.product.count({ where: whereConditions })
-    ]);
+        }))
+      : [];
 
-    // Ordenar por relevancia si es necesario
+    const buildWhere = (tokens: string[]) => ({
+      ...baseWhere,
+      ...(searchQuery && validation.isValid
+        ? { AND: [...extraAnd, ...tokens.map(buildProductTokenConditions)] }
+        : extraAnd.length > 0 ? { AND: extraAnd } : {})
+    });
+
+    const orderBy = getOrderBy(sortBy);
+
+    const runQuery = (tokens: string[], currentPage: number) => {
+      const where = buildWhere(tokens);
+      return Promise.all([
+        prisma.product.findMany({
+          where,
+          include: productInclude,
+          skip: (currentPage - 1) * limit,
+          take: limit,
+          orderBy
+        }),
+        prisma.product.count({ where })
+      ]);
+    };
+
+    let activeTokens = searchTokens;
+    let effectivePage = page;
+    let [products, total] = await runQuery(activeTokens, effectivePage);
+    let isFallback = false;
+    let removedTerms: string[] = [];
+
+    // Sin coincidencias exactas: relajar los términos menos frecuentes para sugerir productos relacionados
+    if (total === 0 && searchTokens.length > 1) {
+      const relaxed = await relaxTokens(searchTokens, async (tokens) =>
+        prisma.product.count({ where: buildWhere(tokens) })
+      );
+
+      if (relaxed) {
+        activeTokens = relaxed.tokens;
+        removedTerms = relaxed.removedTerms;
+        isFallback = true;
+        effectivePage = 1;
+        [products, total] = await runQuery(activeTokens, effectivePage);
+      }
+    }
+
+    const effectiveQuery = activeTokens.join(' ');
+
+    // Ordenar por relevancia si es necesario (usando la consulta efectiva tras el fallback)
     let sortedProducts = products;
-    if (sortBy === 'relevance' && searchQuery && validation.isValid) {
+    if (sortBy === 'relevance' && effectiveQuery) {
       sortedProducts = products.sort((a, b) => {
         const searchableTextA = [
           a.title,
@@ -311,47 +349,48 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
           ) || [])
         ].join(' ');
 
-        const relevanceA = calculateRelevance(searchableTextA, searchQuery);
-        const relevanceB = calculateRelevance(searchableTextB, searchQuery);
+        const relevanceA = calculateRelevance(searchableTextA, effectiveQuery);
+        const relevanceB = calculateRelevance(searchableTextB, effectiveQuery);
         return relevanceB - relevanceA;
       });
     }
 
-    // Obtener filtros disponibles
-    const filters = await getAvailableFilters(whereConditions, searchQuery);
+    // Obtener filtros disponibles sobre la consulta efectiva
+    const filtersResult = await getAvailableFilters(buildWhere(activeTokens));
 
     const executionTime = Date.now() - startTime;
 
     return {
       products: sortedProducts.map(product => {
-        const cheapestVariant = product.variants.reduce(
+        const cheapestVariant = (product.variants || []).reduce(
           (cheapest: any, variant: any) => (!cheapest || variant.price < cheapest.price ? variant : cheapest),
           null
-        )
+        );
         return {
           ...product,
           image: product.ProductImage[0]?.url || '/imgs/placeholder.jpg',
           minPrice: cheapestVariant?.price || 0,
           discountPercent: cheapestVariant?.discountPercent || 0,
-          inStock: product.variants.some(v => v.stock > 0)
-        }
+          inStock: product.variants?.some(v => v.stock > 0) || false
+        };
       }),
       total,
-      page,
+      page: effectivePage,
       limit,
       totalPages: Math.ceil(total / limit),
-      filters,
+      filters: filtersResult,
       searchInfo: {
         query: searchQuery,
         normalizedQuery,
         totalResults: total,
-        executionTime
+        executionTime,
+        ...(isFallback ? { isFallback: true, effectiveQuery, removedTerms } : {})
       }
     };
 
   } catch (error) {
     console.error('Error in searchProducts:', error);
-    
+
     return {
       products: [],
       total: 0,
@@ -374,7 +413,7 @@ export const searchProducts = async (filters: SearchFilters = {}): Promise<Searc
 };
 
 // Función auxiliar para obtener filtros disponibles
-const getAvailableFilters = async (baseWhereConditions: any, searchQuery: string) => {
+const getAvailableFilters = async (baseWhereConditions: any) => {
   try {
     // Obtener categorías con conteo
     const categoriesWithCount = await prisma.category.findMany({
@@ -484,82 +523,85 @@ const getAvailableFilters = async (baseWhereConditions: any, searchQuery: string
 // Función para búsqueda rápida (autocompletado)
 export const getSearchSuggestions = async (query: string, limit: number = 5) => {
   const validation = validateSearchTerm(query);
-  
+
   if (!validation.isValid) {
     return [];
   }
 
   const normalizedQuery = normalizeSearchText(validation.cleanTerm);
+  const tokens = normalizedQuery
+    .split(' ')
+    .map(token => token.trim())
+    .filter(token => token.length > 1);
+
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  const baseWhere = {
+    isEnabled: true,
+    variants: {
+      some: {
+        stock: { gt: 0 },
+        isEnabled: true,
+      }
+    }
+  };
+
+  const buildWhere = (activeTokens: string[]) => ({
+    ...baseWhere,
+    AND: activeTokens.map(buildSuggestionTokenConditions)
+  });
+
+  const fetchProducts = (activeTokens: string[]) => prisma.product.findMany({
+    where: buildWhere(activeTokens),
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      ProductImage: {
+        take: 1,
+        orderBy: { sortOrder: 'asc' },
+        select: { url: true }
+      }
+    },
+    orderBy: { title: 'asc' },
+    take: Math.max(limit * 4, 20)
+  });
 
   try {
-    const products = await prisma.product.findMany({
-      where: {
-        isEnabled: true,
-        AND: normalizedQuery
-          .split(' ')
-          .map(token => token.trim())
-          .filter(token => token.length > 1)
-          .map(token => ({
-            OR: [
-              {
-                title: {
-                  contains: token,
-                  mode: 'insensitive'
-                }
-              },
-              {
-                tags: {
-                  has: token
-                }
-              },
-              {
-                variants: {
-                  some: {
-                    attributes: {
-                      some: {
-                        OR: [
-                          {
-                            attribute: {
-                              name: {
-                                contains: token,
-                                mode: 'insensitive'
-                              }
-                            }
-                          },
-                          {
-                            value: {
-                              value: {
-                                contains: token,
-                                mode: 'insensitive'
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            ]
-          }))
-      },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        ProductImage: {
-          take: 1,
-          select: { url: true }
-        }
-      },
-      take: limit
-    });
+    let activeTokens = tokens;
+    let products = await fetchProducts(activeTokens);
+    let isFallback = false;
+    let removedTerms: string[] = [];
 
-    return products.map(product => ({
+    // Igual que en la página de búsqueda: si no hay coincidencias exactas, relajar los términos
+    if (products.length === 0 && tokens.length > 1) {
+      const relaxed = await relaxTokens(tokens, async (candidateTokens) =>
+        prisma.product.count({ where: buildWhere(candidateTokens) })
+      );
+
+      if (relaxed) {
+        activeTokens = relaxed.tokens;
+        removedTerms = relaxed.removedTerms;
+        isFallback = true;
+        products = await fetchProducts(activeTokens);
+      }
+    }
+
+    const effectiveQuery = activeTokens.join(' ');
+    const sortedProducts = products.sort(
+      (a, b) =>
+        calculateRelevance(a.title, effectiveQuery) - calculateRelevance(b.title, effectiveQuery) ||
+        a.title.localeCompare(b.title)
+    ).slice(0, limit);
+
+    return sortedProducts.map(product => ({
       id: product.id,
       title: product.title,
       slug: product.slug,
-      image: product.ProductImage[0]?.url || '/imgs/placeholder.jpg'
+      image: product.ProductImage[0]?.url || '/imgs/placeholder.jpg',
+      ...(isFallback ? { isFallback: true, effectiveQuery, removedTerms } : {})
     }));
   } catch (error) {
     console.error('Error in getSearchSuggestions:', error);

@@ -13,6 +13,9 @@ interface SearchSuggestion {
   title: string;
   slug: string;
   image: string;
+  isFallback?: boolean;
+  effectiveQuery?: string;
+  removedTerms?: string[];
 }
 
 interface Props {
@@ -133,6 +136,10 @@ export const MobileSearchModal = ({ isOpen, onClose }: Props) => {
     };
   }, [isOpen]);
 
+  const resultsQuery = suggestions[0]?.isFallback && suggestions[0].effectiveQuery
+    ? suggestions[0].effectiveQuery
+    : query;
+
   if (!isOpen) return null;
 
   return (
@@ -215,14 +222,16 @@ export const MobileSearchModal = ({ isOpen, onClose }: Props) => {
                 {/* Opción para ver todos los resultados */}
                 <button
                   onClick={() => {
-                    router.push(`/search?q=${encodeURIComponent(query)}`);
+                    router.push(`/search?q=${encodeURIComponent(resultsQuery)}`);
                     handleClose();
                   }}
                   className="w-full flex items-center gap-3 p-4 text-blue-600 hover:bg-blue-50 border-t-2 border-gray-100"
                 >
                   <IoSearchOutline className="w-5 h-5" />
                   <span className="font-medium">
-                    Ver todos los resultados para &quot;{query}&quot;
+                    {suggestions[0]?.isFallback
+                      ? `Ver sugerencias para "${resultsQuery}"`
+                      : `Ver todos los resultados para "${query}"`}
                   </span>
                 </button>
               </div>

@@ -13,6 +13,9 @@ interface SearchSuggestion {
   title: string;
   slug: string;
   image: string;
+  isFallback?: boolean;
+  effectiveQuery?: string;
+  removedTerms?: string[];
 }
 
 export const SearchInput = () => {
@@ -123,6 +126,10 @@ export const SearchInput = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const resultsQuery = suggestions[0]?.isFallback && suggestions[0].effectiveQuery
+    ? suggestions[0].effectiveQuery
+    : query;
+
   return (
     <div className="relative">
       <form onSubmit={handleSubmit} className="relative">
@@ -188,13 +195,15 @@ export const SearchInput = () => {
               
               {/* Opción para ver todos los resultados */}
               <Link
-                href={`/search?q=${encodeURIComponent(query)}`}
+                href={`/search?q=${encodeURIComponent(resultsQuery)}`}
                 onClick={handleClose}
                 className="flex items-center gap-2 p-3 text-blue-600 hover:bg-blue-50 border-t border-gray-200"
               >
                 <IoSearchOutline className="w-4 h-4" />
                 <span className="text-sm font-medium">
-                  Ver todos los resultados para &quot;{query}&quot;
+                  {suggestions[0]?.isFallback
+                    ? `Ver sugerencias para "${resultsQuery}"`
+                    : `Ver todos los resultados para "${query}"`}
                 </span>
               </Link>
             </>

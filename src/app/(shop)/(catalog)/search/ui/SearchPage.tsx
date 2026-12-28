@@ -129,6 +129,28 @@ export const SearchPage = ({ initialResult, initialFilters }: Props) => {
                 <span className="text-sm"> • {result.searchInfo.executionTime}ms</span>
               )}
             </p>
+
+            {result.searchInfo.isFallback && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p>
+                  No encontramos resultados exactos para &quot;{result.searchInfo.query}&quot;
+                  {result.searchInfo.removedTerms && result.searchInfo.removedTerms.length > 0 && (
+                    <> (sin coincidencias para &quot;{result.searchInfo.removedTerms.join(', ')}&quot;)</>
+                  )}
+                  . Te mostramos sugerencias relacionadas.
+                </p>
+                {result.searchInfo.effectiveQuery && (
+                  <button
+                    onClick={() =>
+                      router.push(`/search?q=${encodeURIComponent(result.searchInfo.effectiveQuery!)}`)
+                    }
+                    className="mt-1 font-medium underline hover:text-amber-700"
+                  >
+                    Buscar solo &quot;{result.searchInfo.effectiveQuery}&quot;
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Controles */}
