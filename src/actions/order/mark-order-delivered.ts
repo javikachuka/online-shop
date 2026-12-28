@@ -15,7 +15,7 @@ export async function markOrderAsDelivered(orderId: string) {
     }
 
     try {
-        // Verificar que la orden existe y está en estado 'paid'
+        // Verificar que la orden existe y está pagada
         const existingOrder = await prisma.order.findUnique({
             where: { id: orderId },
             select: { 
@@ -30,8 +30,11 @@ export async function markOrderAsDelivered(orderId: string) {
             return { ok: false, error: 'Orden no encontrada' };
         }
 
-        // Verificar que la orden esté pagada
-        if (!existingOrder.isPaid || existingOrder.paymentStatus !== 'paid') {
+        // Verificar que la orden esté pagada.
+        // paymentStatus puede ser 'paid' (flujo offline/legacy) o 'approved' (Mercado Pago),
+        // por eso se aceptan ambos valores además de isPaid.
+        const paidStatuses = new Set(['paid', 'approved']);
+        if (!existingOrder.isPaid || !paidStatuses.has(existingOrder.paymentStatus ?? '')) {
             return { ok: false, error: 'Solo se pueden marcar como entregadas las órdenes que están pagadas' };
         }
 
