@@ -10,6 +10,7 @@ import { useMemo, useState } from "react"
 interface Props {
     product: Product
     priority?: boolean
+    compact?: boolean
 }
 
 type VisualAttribute = {
@@ -72,7 +73,7 @@ const getVariantForAttributeValue = (
     ) || null
 }
 
-export const ProductGridItem = ({ product, priority = false }: Props) => {
+export const ProductGridItem = ({ product, priority = false, compact = false }: Props) => {
     const visualAttr = useMemo(() => getVisualAttribute(product), [product])
 
     const defaultVariant = useMemo(() => {
@@ -140,7 +141,11 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
         <div className="rounded-md overflow-hidden fade-in group">
             <Link href={productHref}>
                 <div
-                    className="w-full aspect-square sm:aspect-[4/5] lg:aspect-[15/16] overflow-hidden rounded bg-gray-100 relative"
+                    className={
+                        compact
+                            ? "w-full aspect-square overflow-hidden rounded bg-gray-100 relative"
+                            : "w-full aspect-square sm:aspect-[4/5] lg:aspect-[15/16] overflow-hidden rounded bg-gray-100 relative"
+                    }
                     onMouseEnter={() => setIsHovering(true)}
                     onMouseLeave={() => setIsHovering(false)}
                 >
@@ -151,7 +156,7 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
                         width={500}
                         height={625}
                         priority={priority}
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        sizes={compact ? "(max-width: 640px) 50vw, 25vw" : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"}
                     />
                     {visualAttr && visualAttr.values.length > 1 && (
                         <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] text-gray-700 shadow-sm">
@@ -162,7 +167,7 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
             </Link>
 
             {visualAttr && visualAttr.values.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-2" aria-label={`Opciones de ${visualAttr.name}`}>
+                <div className={compact ? "flex flex-wrap gap-1 pt-1.5" : "flex flex-wrap gap-1.5 pt-2"} aria-label={`Opciones de ${visualAttr.name}`}>
                     {visualAttr.values.map(option => {
                         const isSelected = option.valueId === selectedValueId
                         const dot = (
@@ -177,7 +182,11 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
                             return (
                                 <span
                                     key={option.valueId}
-                                    className="inline-flex h-8 min-w-8 items-center gap-1 rounded-full border border-gray-200 bg-white px-2 text-[11px] text-gray-700"
+                                    className={
+                                        compact
+                                            ? "inline-flex h-7 min-w-7 items-center gap-1 rounded-full border border-gray-200 bg-white px-1.5 text-[10px] text-gray-700"
+                                            : "inline-flex h-8 min-w-8 items-center gap-1 rounded-full border border-gray-200 bg-white px-2 text-[11px] text-gray-700"
+                                    }
                                 >
                                     {dot}
                                     {option.value}
@@ -192,7 +201,9 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
                                 title={option.value}
                                 aria-label={`${visualAttr.name}: ${option.value}`}
                                 aria-pressed={isSelected}
-                                className={`inline-flex h-8 min-w-8 items-center gap-1 rounded-full border px-2 text-[11px] transition-colors ${
+                                className={`inline-flex items-center gap-1 rounded-full border transition-colors ${
+                                    compact ? 'h-7 min-w-7 px-1.5 text-[10px]' : 'h-8 min-w-8 px-2 text-[11px]'
+                                } ${
                                     isSelected
                                         ? 'border-gray-900 bg-gray-900 text-white'
                                         : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500'
@@ -206,18 +217,18 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
                 </div>
             )}
 
-            <div className="flex flex-col pt-2 md:p-4">
-                <Link href={productHref} className="text-sm md:text-base hover:text-blue-600">
+            <div className={compact ? "flex flex-col pt-1.5 sm:px-0.5" : "flex flex-col pt-2 md:p-4"}>
+                <Link href={productHref} className={compact ? "text-xs sm:text-sm hover:text-blue-600" : "text-sm md:text-base hover:text-blue-600"}>
                     {product.title}
                 </Link>
                 {visualAttr && selectedValueId && (
-                    <span className="mt-0.5 text-xs text-gray-500">
+                    <span className={compact ? "mt-0.5 text-[11px] text-gray-500" : "mt-0.5 text-xs text-gray-500"}>
                         {visualAttr.name}: {visualAttr.values.find(v => v.valueId === selectedValueId)?.value}
                     </span>
                 )}
                 {hasDiscount ? (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs sm:text-sm md:text-base">
-                        <span className="line-through text-gray-400 md:text-sm">
+                    <div className={compact ? "mt-0.5 flex flex-wrap items-center gap-1 text-[11px] sm:text-xs" : "mt-0.5 flex flex-wrap items-center gap-1 text-xs sm:text-sm md:text-base"}>
+                        <span className="line-through text-gray-400">
                             {currencyFormat(price)}
                         </span>
                         <span className="font-bold text-red-600">
@@ -225,7 +236,7 @@ export const ProductGridItem = ({ product, priority = false }: Props) => {
                         </span>
                     </div>
                 ) : (
-                    <span className="mt-0.5 font-bold text-sm md:text-base">
+                    <span className={compact ? "mt-0.5 font-bold text-xs sm:text-sm" : "mt-0.5 font-bold text-sm md:text-base"}>
                         {currencyFormat(price)}
                     </span>
                 )}

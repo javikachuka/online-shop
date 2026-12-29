@@ -15,18 +15,22 @@ export const RelatedProducts = async ({ productId }: Props) => {
 
   return (
     <section
-      className="max-w-7xl mx-auto max-md:px-4 mb-20"
+      className="max-w-7xl mx-auto max-md:px-4 mb-10 sm:mb-14"
       aria-labelledby={config.title ? "related-products-heading" : undefined}
     >
       {config.title && (
         <h2
           id="related-products-heading"
-          className="text-lg sm:text-xl font-semibold text-gray-900 mb-4"
+          className="text-base sm:text-lg font-semibold text-gray-900 mb-3"
         >
           {config.title}
         </h2>
       )}
-      <ProductGrid products={products} />
+      <ProductGrid
+        products={products}
+        compact
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
+      />
     </section>
   );
 };

@@ -27,7 +27,7 @@
   product: {
     relatedProducts: {
       enabled: true,
-      limit: 8,
+      limit: 8, // 2 filas x 4 columnas en desktop
       title: "También te puede interesar" as string | null, // null = ocultar el título
     },
   },
