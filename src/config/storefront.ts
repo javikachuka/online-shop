@@ -24,4 +24,11 @@
       title: "Novedades",
     },
   },
+  product: {
+    relatedProducts: {
+      enabled: true,
+      limit: 8,
+      title: "También te puede interesar" as string | null, // null = ocultar el título
+    },
+  },
 };
