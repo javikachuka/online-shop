@@ -57,3 +57,4 @@ export * from './search/search-products'
 
 export * from './stock/admin-stock-movements'
 export * from './admin-sales-notifications'
+export * from './recommendations/get-related-products'

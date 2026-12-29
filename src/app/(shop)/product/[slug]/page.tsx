@@ -12,7 +12,7 @@ import { getPublicCompanyCurrency } from "@/lib/company-cache";
 import { getCategoryBreadcrumb } from "@/lib/category-breadcrumb";
 import { buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/structured-data";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { Breadcrumb } from "@/components";
+import { Breadcrumb, RelatedProducts } from "@/components";
 
 interface Props {
   params: Promise<{
@@ -114,6 +114,7 @@ export default async function ProductPage({params} : Props) {
       <JsonLd data={breadcrumbJsonLd} />
       <Breadcrumb items={breadcrumbItems} className="mt-4 mb-2" />
       <ProductDetailContent product={product} filters={filters} />
+      <RelatedProducts productId={product.id} />
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import {prisma} from "@/lib/prisma"
 import { withDbRetry } from "@/lib/db-retry"
+import { productGridInclude } from "@/lib/product-grid-include"
 
 
 interface PaginationOptions {
@@ -28,57 +29,7 @@ export const getPaginatedProductsWithImages = async ({page = 1, take = 12}: Pagi
                 { createdAt: 'desc' },
                 { title: 'asc' }
             ],
-            include:{
-                ProductImage:{
-                    orderBy: {
-                        sortOrder: 'asc'
-                    },
-                    select:{
-                        id: true,
-                        url: true,
-                        sortOrder: true,
-                        variantAssignments: {
-                            select: {
-                                id: true,
-                                sortOrder: true,
-                                isPrimary: true,
-                                variant: {
-                                    select: {
-                                        id: true,
-                                        attributes: {
-                                            select: {
-                                                attributeId: true,
-                                                value: {
-                                                    select: {
-                                                        value: true
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                variants: {
-                    where: { isEnabled: true },
-                    include: {
-                        attributes: {
-                            select: {
-                                id: true,
-                                attribute: true,
-                                value: true,
-                                attributeId: true,
-                                valueId: true
-                            }
-                        }
-                    },
-                    orderBy: {
-                        order: 'asc'
-                    }
-                }
-            },
+            include: productGridInclude,
         }))
 
         const totalCount = await withDbRetry(() => prisma.product.count({
